@@ -1,0 +1,47 @@
+groups:
+- name: proxmox_windows_guest_alerts
+  rules:
+  - alert: WindowsInstanceDown
+    expr: up{job="proxmox-windows"} == 0
+    for: 5m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: 'Windows guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id
+        }})'
+      description: Windows Exporter target {{ $labels.instance }} on host {{ $labels.host_id
+        }} has been unreachable. Verify whether the VM is intentionally stopped.
+  - alert: WindowsHighCPUUsage
+    expr: 100 - (avg by (instance, host_id, guest_id, vm_name) (rate(windows_cpu_time_total{mode="idle",job="proxmox-windows"}[5m]))
+      * 100) > 85.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: High CPU on Windows guest {{ $labels.vm_name }}
+      description: CPU usage exceeded 85.0% for 10m.
+  - alert: WindowsHighMemoryUsage
+    expr: (1 - (windows_os_physical_memory_free_bytes{job="proxmox-windows"} / windows_cs_physical_memory_bytes{job="proxmox-windows"}))
+      * 100 > 90.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: High memory usage on Windows guest {{ $labels.vm_name }}
+      description: 'Memory usage exceeded 90.0% for 10m. Note: confirm metric names
+        match installed windows_exporter version (v0.29+ uses windows_memory_* aliases).'
+  - alert: WindowsLowDiskSpace
+    expr: (windows_logical_disk_free_bytes{job="proxmox-windows",volume!~"HarddiskVolume.*"}
+      / windows_logical_disk_size_bytes{job="proxmox-windows",volume!~"HarddiskVolume.*"})
+      * 100 < 15.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: Low disk space on Windows guest {{ $labels.vm_name }} ({{ $labels.volume
+        }})
+      description: Free disk space dropped below 15.0%.

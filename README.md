@@ -14,6 +14,7 @@ Production-oriented, reusable monitoring platform for **three independent (stand
 - **Milestone 5 (Complete):** Exporter installation planning, validation, rollback planning, lock-safe registry, and strictly mocked local executor (`exporter_*.py`), `plan-exporter-install`, `validate-exporter-plan`, `list-managed-exporters`, and `rollback-exporter`. **Does NOT install exporters on real hosts or execute remote commands.**
 - **Milestone 6 (Complete):** Pre-deployment audit, cross-module offline integration tests, metric compatibility matrix (all live metrics marked `NOT VERIFIED`), security & threat-model review, production prerequisites checklist, and Stage 0–4 staged rollout plan. **Audit & planning only; NOT deployed to production.**
 - **Milestone 6.1 (Complete):** Integration defect remediation: aligned `config/prometheus.yml.example` with managed target files (`pve_hosts.json` explicitly marked externally managed), standardized canonical `host_id` label across targets/alerts/dashboards, wired `--include-individual-vms --inventory-json` into `sync-dashboards`, added local SHA-256 `artifact_integrity.py` verifier, and documented legacy script & tool availability as `NOT VERIFIED`. **Local only; NOT deployed to production.**
+- **Milestone 7 (Complete — container stack blocked on missing local images):** Isolated localhost-only staging structure (`staging/`), `docker-compose.yml` validated (`127.0.0.1:19090` / `13000`), localhost HTTP mock exporters (normal, high CPU/RAM, low disk, missing metric, `503` unavailable, recovery), production-IP safety guard, backup/restore tests, and staging documentation. **Prometheus/Grafana containers NOT started (images not present locally; no pull performed).**
 
 ## Architecture Overview
 
@@ -99,6 +100,11 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 ## Documentation
 
+- [Local Staging Guide](staging/README.md)
+- [Local Staging Architecture](docs/local-staging-architecture.md)
+- [Local Staging Validation](docs/local-staging-validation.md)
+- [Staging Metric Results](docs/staging-metric-results.md)
+- [Staging Security Review](docs/staging-security-review.md)
 - [Pre-Deployment Audit](docs/pre-deployment-audit.md)
 - [Staged Rollout Plan](docs/staged-rollout-plan.md)
 - [Production Prerequisites](docs/production-prerequisites.md)

@@ -1,0 +1,16 @@
+[
+  {
+    "labels": {
+      "environment": "staging",
+      "exporter": "node_exporter",
+      "guest_id": "vm-101",
+      "guest_type": "qemu",
+      "host_id": "staging-pve-1",
+      "os_family": "linux",
+      "vm_name": "staging-ubuntu-01"
+    },
+    "targets": [
+      "127.0.0.1:19100"
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "labels": {
+      "environment": "staging",
+      "exporter": "node_exporter",
+      "guest_type": "pve_node",
+      "host_id": "staging-pve-1",
+      "node_name": "STAGING-PVE-1",
+      "os_family": "proxmox_node"
+    },
+    "targets": [
+      "127.0.0.1:19101"
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "labels": {
+      "environment": "staging",
+      "exporter": "windows_exporter",
+      "guest_id": "vm-102",
+      "guest_type": "qemu",
+      "host_id": "staging-pve-1",
+      "os_family": "windows",
+      "vm_name": "staging-win-01"
+    },
+    "targets": [
+      "127.0.0.1:19182"
+    ]
+  }
+]

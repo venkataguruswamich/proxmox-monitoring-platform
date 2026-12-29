@@ -1,0 +1,12 @@
+[
+  {
+    "labels": {
+      "environment": "staging",
+      "exporter": "pve_exporter",
+      "host_id": "staging-pve-1"
+    },
+    "targets": [
+      "127.0.0.1:19221"
+    ]
+  }
+]

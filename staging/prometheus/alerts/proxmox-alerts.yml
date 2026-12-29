@@ -1,0 +1,23 @@
+groups:
+- name: proxmox_host_monitoring_alerts
+  rules:
+  - alert: ProxmoxNodeExporterDown
+    expr: up{job="proxmox-nodes"} == 0
+    for: 5m
+    labels:
+      severity: critical
+      os_family: proxmox_node
+    annotations:
+      summary: 'Proxmox node exporter unavailable: {{ $labels.host_id }} ({{ $labels.node_name
+        }})'
+      description: Node exporter target {{ $labels.instance }} is down.
+  - alert: ProxmoxMonitoringTargetDown
+    expr: up{job="proxmox-pve"} == 0
+    for: 2m
+    labels:
+      severity: critical
+      os_family: proxmox_node
+    annotations:
+      summary: 'Proxmox PVE exporter target unavailable: {{ $labels.host_id }}'
+      description: PVE exporter scrape for {{ $labels.instance }} has failed for 2
+        minutes.

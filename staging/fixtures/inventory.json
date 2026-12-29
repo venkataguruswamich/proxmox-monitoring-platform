@@ -1,0 +1,66 @@
+{
+  "summary": {
+    "total_hosts": 2,
+    "reachable_hosts": 2,
+    "unreachable_hosts": 0,
+    "total_qemu_vms": 2,
+    "total_lxc_containers": 1
+  },
+  "hosts": [
+    {
+      "pve_host_id": "staging-pve-1",
+      "hostname": "STAGING-PVE-1",
+      "address": "127.0.0.1",
+      "pve_version": "9.1.0",
+      "reachable": true,
+      "nodes": [
+        {
+          "pve_host_id": "staging-pve-1",
+          "pve_host": "127.0.0.1",
+          "node_name": "STAGING-PVE-1",
+          "status": "online",
+          "cpu_usage_ratio": 0.18,
+          "max_cpu": 8,
+          "mem_used_bytes": 4294967296,
+          "max_mem_bytes": 17179869184,
+          "uptime_seconds": 86400
+        }
+      ],
+      "guests": [
+        {
+          "pve_host_id": "staging-pve-1",
+          "pve_host": "127.0.0.1",
+          "node_name": "STAGING-PVE-1",
+          "vmid": 101,
+          "name": "staging-ubuntu-01",
+          "guest_type": "qemu",
+          "status": "running",
+          "os_family": "linux",
+          "guest_ip": "127.0.0.1"
+        },
+        {
+          "pve_host_id": "staging-pve-1",
+          "pve_host": "127.0.0.1",
+          "node_name": "STAGING-PVE-1",
+          "vmid": 102,
+          "name": "staging-win-01",
+          "guest_type": "qemu",
+          "status": "running",
+          "os_family": "windows",
+          "guest_ip": "127.0.0.1"
+        },
+        {
+          "pve_host_id": "staging-pve-1",
+          "pve_host": "127.0.0.1",
+          "node_name": "STAGING-PVE-1",
+          "vmid": 201,
+          "name": "staging-lxc-01",
+          "guest_type": "lxc",
+          "status": "running",
+          "os_family": "linux"
+        }
+      ],
+      "storages": []
+    }
+  ]
+}
