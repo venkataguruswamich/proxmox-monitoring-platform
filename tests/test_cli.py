@@ -162,6 +162,57 @@ class TestCli(unittest.TestCase):
             self.assertEqual(rc_add, 1)
             self.assertEqual(rc_rem, 1)
 
+    def test_sync_targets_cli_dry_run_and_apply_mocked(self):
+        cfg = str(REPO_ROOT / "config" / "hosts.example.yaml")
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "targets"
+            bak_dir = Path(tmp) / "backups"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc_dry = main([
+                    "--config", cfg, "--dry-run",
+                    "sync-targets", "--output-dir", str(out_dir), "--backup-dir", str(bak_dir),
+                ])
+            self.assertEqual(rc_dry, 0)
+            self.assertTrue(json.loads(buf.getvalue())["dry_run"])
+
+            # Non-TTY apply without --yes aborts
+            with patch("sys.stdin.isatty", return_value=False):
+                rc_abort = main([
+                    "--config", cfg, "sync-targets", "--output-dir", str(out_dir),
+                ])
+            self.assertEqual(rc_abort, 1)
+
+            # Invalid timeout
+            self.assertEqual(main(["--config", cfg, "sync-targets", "--timeout", "0"]), 2)
+
+            # Mocked apply
+            fake_results = [
+                HostDiscoveryResult(
+                    pve_host_id="exfservps1",
+                    hostname="EXFSERVPS1",
+                    address="192.0.2.1",
+                    reachable=True,
+                    guests=(
+                        DiscoveredGuest(
+                            pve_host_id="exfservps1", pve_host="192.0.2.1", node_name="EXFSERVPS1",
+                            vmid=101, name="ubuntu-web", guest_type="qemu", status="running",
+                            os_family="linux", guest_ip="192.0.2.101",
+                        ),
+                    ),
+                )
+            ]
+            with patch("proxmox_mon.cli.discover_all_hosts", return_value=fake_results):
+                buf2 = io.StringIO()
+                with redirect_stdout(buf2):
+                    rc_apply = main([
+                        "--config", cfg, "--yes",
+                        "sync-targets", "--output-dir", str(out_dir), "--backup-dir", str(bak_dir),
+                    ])
+            self.assertEqual(rc_apply, 0)
+            self.assertTrue(json.loads(buf2.getvalue())["applied"])
+            self.assertTrue((out_dir / "linux.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,43 @@
+# Example exporter scrape profiles and optional per-host/guest overrides.
+# Contains NO secrets or tokens. Real PVE API auth lives in pve.yml (gitignored).
+
+profiles:
+  linux:
+    exporter: node_exporter
+    os_family: linux
+    port: 9100
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    environment: production
+
+  windows:
+    exporter: windows_exporter
+    os_family: windows
+    port: 9182
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    environment: production
+
+  proxmox_node:
+    exporter: node_exporter
+    os_family: proxmox_node
+    port: 9100
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    environment: production
+
+# Optional per-host overrides (example only, commented out):
+# host_overrides:
+#   exfservps1:
+#     node_exporter_port: 9100
+#     environment: production
+#     enabled: true
+
+# Optional per-guest static IP or port overrides (example only, commented out):
+# guest_overrides:
+#   "exfservps1:100":
+#     static_ip: "192.0.2.100"
+#     port: 9100
+#     profile: linux
+#     environment: production
+#     enabled: true

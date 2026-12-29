@@ -94,6 +94,9 @@ class DiscoveredGuest:
     os_type: str | None = None
     os_detail: str | None = None
     guest_ip: str | None = None
+    guest_ips: tuple[str, ...] = ()
+    ip_resolution_status: str = "unknown"
+    ip_resolution_reason: str | None = None
     cpus: int | None = None
     cpu_usage_ratio: float | None = None
     mem_used_bytes: int | None = None

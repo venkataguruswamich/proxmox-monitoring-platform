@@ -11,6 +11,7 @@ from proxmox_mon.proxmox_client import (
     ProxmoxTimeoutError,
     classify_os_family,
     discover_all_hosts,
+    extract_usable_guest_ips,
 )
 from proxmox_mon.uid import vm_dashboard_uid
 
@@ -263,6 +264,63 @@ class TestProxmoxClient(unittest.TestCase):
             with self.assertRaises(ProxmoxAPIError):
                 client._request(method, "/version")
         self.assertEqual(session.get.call_count, 0)
+
+    def test_extract_usable_guest_ips_filters_unusable(self):
+        payload = {
+            "result": [
+                {
+                    "name": "lo",
+                    "ip-addresses": [{"ip-address": "127.0.0.1"}, {"ip-address": "::1"}],
+                },
+                {
+                    "name": "eth0",
+                    "ip-addresses": [
+                        {"ip-address": "0.0.0.0"},
+                        {"ip-address": "169.254.1.5"},
+                        {"ip-address": "fe80::1%eth0"},
+                        {"ip-address": "not-an-ip"},
+                        {"ip-address": "2001:db8::42"},
+                        {"ip-address": "192.0.2.42"},
+                    ],
+                },
+            ]
+        }
+        self.assertEqual(extract_usable_guest_ips(payload), ("192.0.2.42", "2001:db8::42"))
+        self.assertEqual(extract_usable_guest_ips({}), ())
+        self.assertEqual(extract_usable_guest_ips("malformed"), ())
+
+    def test_guest_agent_unavailable_and_stopped_vm(self):
+        host = _host("exfservps1", "192.0.2.1", "EXFSERVPS1", "SECRET_GA")
+        session = MagicMock()
+
+        def _get(url, headers=None, timeout=None, verify=None, allow_redirects=None):
+            if url.endswith("/version"):
+                return _make_response(200, {"data": {"version": "9.1.0"}})
+            if url.endswith("/nodes"):
+                return _make_response(200, {"data": [{"node": "EXFSERVPS1", "status": "online"}]})
+            if url.endswith("/storage"):
+                return _make_response(200, {"data": []})
+            if url.endswith("/lxc"):
+                return _make_response(200, {"data": []})
+            if url.endswith("/qemu"):
+                return _make_response(200, {"data": [
+                    {"vmid": 101, "name": "running-no-ga", "status": "running"},
+                    {"vmid": 102, "name": "stopped-vm", "status": "stopped"},
+                ]})
+            if url.endswith("/config"):
+                return _make_response(200, {"data": {"ostype": "l26"}})
+            if url.endswith("/agent/network-get-interfaces"):
+                return _make_response(500, {})
+            return _make_response(404, {})
+
+        session.get.side_effect = _get
+        client = ProxmoxClient(host, max_retries=0, session=session, sleep_fn=lambda _: None)
+        res = client.discover(fetch_guest_agent=True)
+        by_id = {g.vmid: g for g in res.guests}
+        self.assertEqual(by_id[101].ip_resolution_status, "unresolved")
+        self.assertIsNone(by_id[101].guest_ip)
+        self.assertEqual(by_id[102].ip_resolution_status, "unresolved")
+        self.assertIn("stopped", by_id[102].ip_resolution_reason)
 
 
 if __name__ == "__main__":

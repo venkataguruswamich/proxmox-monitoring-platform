@@ -13,15 +13,17 @@ from .config import ConfigError, load_config
 from .fs_utils import create_backup, list_backups, rollback_file
 from .host_registry import add_proxmox_host, remove_proxmox_host
 from .logging_utils import configure_logging
+from .profile_manager import load_profile_config
 from .proxmox_client import (
     DEFAULT_MAX_RETRIES,
     DEFAULT_TIMEOUT_SECONDS,
     discover_all_hosts,
 )
 from .reports import render_csv_report, render_json_report, write_report
+from .target_generator import generate_targets
+from .target_sync import TargetSyncError, sync_targets
 
 NOT_YET_IMPLEMENTED_MILESTONE = {
-    "sync-targets": "Milestone 3",
     "sync-dashboards": "Milestone 4",
     "install-exporters": "Milestone 5",
 }
@@ -74,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip per-guest /config reads for OS metadata",
     )
+    disc_p.add_argument(
+        "--no-guest-agent",
+        action="store_true",
+        help="Skip QEMU Guest Agent network interface queries",
+    )
 
     report_p = sub.add_parser("report", help="Export inventory report in CSV or JSON")
     report_p.add_argument("--format", choices=["json", "csv"], default="json")
@@ -85,6 +92,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-os-config",
         action="store_true",
         help="Skip per-guest /config reads for OS metadata",
+    )
+    report_p.add_argument(
+        "--no-guest-agent",
+        action="store_true",
+        help="Skip QEMU Guest Agent network interface queries",
     )
 
     add_p = sub.add_parser("add-proxmox", help="Add a standalone Proxmox host to configuration")
@@ -112,7 +124,30 @@ def build_parser() -> argparse.ArgumentParser:
     inst_p.add_argument("--host-id", help="Limit to a specific Proxmox host")
     inst_p.add_argument("--vmid", type=int, help="Limit to a specific VMID")
 
-    sub.add_parser("sync-targets", help="Generate Prometheus file_sd targets and reload safely")
+    sync_p = sub.add_parser(
+        "sync-targets", help="Generate Prometheus file_sd targets safely"
+    )
+    sync_p.add_argument("--output-dir", default="targets", help="Directory for managed file_sd JSON files")
+    sync_p.add_argument("--profiles", help="Optional exporter profiles YAML file")
+    sync_p.add_argument("--backup-dir", default="backups", help="Backup destination directory")
+    sync_p.add_argument("--host-id", help="Limit discovery to this logical host ID")
+    sync_p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
+    sync_p.add_argument("--retries", type=int, default=DEFAULT_MAX_RETRIES)
+    sync_p.add_argument(
+        "--no-os-config",
+        action="store_true",
+        help="Skip per-guest /config reads for OS metadata",
+    )
+    sync_p.add_argument(
+        "--no-guest-agent",
+        action="store_true",
+        help="Skip QEMU Guest Agent network interface queries",
+    )
+    sync_p.add_argument(
+        "--allow-remove",
+        action="store_true",
+        help="Allow removing stale targets for reachable hosts (default preserves existing targets)",
+    )
     sub.add_parser("sync-dashboards", help="Generate and sync Grafana dashboards (UID-stable)")
     sub.add_parser("health-check", help="Validate configuration, targets, and exporter health")
 
@@ -178,6 +213,7 @@ def _cmd_discover(args: argparse.Namespace, logger, redactor) -> int:
         timeout=args.timeout,
         max_retries=args.retries,
         fetch_os_config=not args.no_os_config,
+        fetch_guest_agent=not args.no_guest_agent,
     )
     print(render_json_report(results), end="")
     failed = sum(1 for r in results if not r.reachable)
@@ -209,6 +245,7 @@ def _cmd_report(args: argparse.Namespace, logger, redactor) -> int:
         timeout=args.timeout,
         max_retries=args.retries,
         fetch_os_config=not args.no_os_config,
+        fetch_guest_agent=not args.no_guest_agent,
     )
     if args.output:
         out_path = write_report(results, fmt=args.format, output_path=args.output)
@@ -287,6 +324,76 @@ def _cmd_remove_proxmox(args: argparse.Namespace, logger) -> int:
         args.host_id,
         str(backup) if backup else "none",
     )
+    return 0
+
+
+def _cmd_sync_targets(args: argparse.Namespace, logger, redactor) -> int:
+    if not _validate_timeout_retries(args, logger):
+        return 2
+    try:
+        cfg = load_config(args.config, require_secrets=False)
+        redactor.add_secrets(cfg.collect_secrets())
+        hosts = _select_hosts(cfg, args.host_id)
+        profiles = load_profile_config(args.profiles)
+    except ConfigError as exc:
+        logger.error("Configuration error: %s", exc)
+        return 2
+
+    if not args.dry_run and not _confirm(
+        f"Synchronize Prometheus targets into {args.output_dir} for {len(hosts)} enabled host(s)?",
+        auto_yes=args.yes,
+    ):
+        logger.warning("Aborted sync-targets: confirmation not granted.")
+        return 1
+
+    if args.dry_run:
+        logger.info(
+            "DRY-RUN: would discover %d enabled host(s) and diff targets into %s (no network calls made)",
+            len(hosts),
+            args.output_dir,
+        )
+        print(
+            json.dumps(
+                {
+                    "dry_run": True,
+                    "output_dir": args.output_dir,
+                    "enabled_hosts": [h.host_id for h in hosts],
+                    "allow_remove": bool(args.allow_remove),
+                    "profiles": sorted(profiles.profiles.keys()),
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    results = discover_all_hosts(
+        hosts,
+        timeout=args.timeout,
+        max_retries=args.retries,
+        fetch_os_config=not args.no_os_config,
+        fetch_guest_agent=not args.no_guest_agent,
+    )
+    generation = generate_targets(results, profiles)
+    try:
+        plan = sync_targets(
+            generation,
+            args.output_dir,
+            backup_dir=args.backup_dir,
+            dry_run=args.dry_run,
+            allow_remove=args.allow_remove,
+        )
+    except (TargetSyncError, ValueError, OSError) as exc:
+        logger.error("sync-targets failed: %s", exc)
+        return 2
+
+    logger.info(
+        "sync-targets completed applied=%s backups=%d unresolved=%d invalid=%d",
+        plan.applied,
+        len(plan.backups_created),
+        len(plan.unresolved),
+        len(plan.invalid),
+    )
+    print(json.dumps(plan.to_summary_dict(), indent=2))
     return 0
 
 
@@ -369,6 +476,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_add_proxmox(args, logger)
     if cmd == "remove-proxmox":
         return _cmd_remove_proxmox(args, logger)
+    if cmd == "sync-targets":
+        return _cmd_sync_targets(args, logger, redactor)
     if cmd == "health-check":
         return _cmd_health_check(args, logger)
     if cmd == "backup":

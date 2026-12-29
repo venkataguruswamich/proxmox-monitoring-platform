@@ -1,0 +1,32 @@
+# Example Prometheus configuration fragment for file-based service discovery.
+# Merge carefully into existing prometheus.yml — do NOT overwrite manual jobs.
+
+rule_files:
+  - /etc/prometheus/rules/linux-alerts.yml
+  - /etc/prometheus/rules/windows-alerts.yml
+  - /etc/prometheus/rules/proxmox-alerts.yml
+
+scrape_configs:
+  - job_name: proxmox-linux
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/linux.json
+        refresh_interval: 60s
+
+  - job_name: proxmox-windows
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/windows.json
+        refresh_interval: 60s
+
+  - job_name: proxmox-nodes
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/proxmox-nodes.json
+        refresh_interval: 60s

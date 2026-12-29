@@ -9,6 +9,7 @@ Safety guarantees:
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import time
 from typing import Any, Callable, Iterable
@@ -78,6 +79,55 @@ def classify_os_family(
     if guest_type == "lxc":
         return "linux"
     return "other"
+
+
+def extract_usable_guest_ips(agent_payload: Any) -> tuple[str, ...]:
+    """Extract sorted, usable IPv4/IPv6 addresses from QEMU guest-agent JSON.
+
+    Excludes loopback, unspecified, link-local, multicast, and malformed
+    addresses. Prefers IPv4 ahead of IPv6 for deterministic primary selection.
+    """
+    if not isinstance(agent_payload, dict):
+        return ()
+    interfaces = agent_payload.get("result")
+    if not isinstance(interfaces, list):
+        return ()
+
+    ipv4: set[str] = set()
+    ipv6: set[str] = set()
+
+    for iface in interfaces:
+        if not isinstance(iface, dict):
+            continue
+        if str(iface.get("name", "")).strip().lower() == "lo":
+            continue
+        addrs = iface.get("ip-addresses")
+        if not isinstance(addrs, list):
+            continue
+        for entry in addrs:
+            if not isinstance(entry, dict):
+                continue
+            raw_ip = entry.get("ip-address")
+            if not isinstance(raw_ip, str):
+                continue
+            cleaned = raw_ip.strip().split("%", 1)[0]
+            try:
+                parsed = ipaddress.ip_address(cleaned)
+            except ValueError:
+                continue
+            if (
+                parsed.is_loopback
+                or parsed.is_unspecified
+                or parsed.is_link_local
+                or parsed.is_multicast
+            ):
+                continue
+            if isinstance(parsed, ipaddress.IPv4Address):
+                ipv4.add(str(parsed))
+            else:
+                ipv6.add(str(parsed))
+
+    return tuple(sorted(ipv4) + sorted(ipv6))
 
 
 def _normalize_status(raw: Any) -> GuestStatus:
@@ -311,6 +361,32 @@ class ProxmoxClient:
         data = self.get(f"/nodes/{self._safe_node(node)}/lxc/{vmid}/config")
         return data if isinstance(data, dict) else {}
 
+    def get_qemu_agent_network_interfaces(self, node: str, vmid: int) -> dict[str, Any]:
+        """Read-only GET for QEMU Guest Agent network interfaces."""
+        data = self.get(f"/nodes/{self._safe_node(node)}/qemu/{vmid}/agent/network-get-interfaces")
+        return data if isinstance(data, dict) else {}
+
+    def _safe_get_guest_ips(self, node: str, vmid: int, status: GuestStatus) -> tuple[tuple[str, ...], str, str | None]:
+        """Return ``(ips, resolution_status, reason)`` without failing discovery."""
+        if status != "running":
+            return (), "unresolved", f"guest status is {status}; guest agent unavailable"
+        try:
+            payload = self.get_qemu_agent_network_interfaces(node, vmid)
+        except ProxmoxAPIError as exc:
+            logger.debug(
+                "Guest agent network query unavailable for host=%s node=%s vmid=%d: %s",
+                self.host.host_id,
+                node,
+                vmid,
+                exc,
+            )
+            return (), "unresolved", "guest agent unavailable or disabled"
+
+        ips = extract_usable_guest_ips(payload)
+        if not ips:
+            return (), "unresolved", "guest agent returned no usable non-loopback IP addresses"
+        return ips, "resolved", None
+
     def get_storage(self, node: str) -> list[dict[str, Any]]:
         data = self.get(f"/nodes/{self._safe_node(node)}/storage")
         return data if isinstance(data, list) else []
@@ -332,7 +408,12 @@ class ProxmoxClient:
             )
             return {}
 
-    def discover(self, *, fetch_os_config: bool = True) -> HostDiscoveryResult:
+    def discover(
+        self,
+        *,
+        fetch_os_config: bool = True,
+        fetch_guest_agent: bool = True,
+    ) -> HostDiscoveryResult:
         """Discover version, nodes, QEMU VMs, LXCs, and storage for this host."""
         version = self.get_version()
         raw_nodes = self.get_nodes()
@@ -392,6 +473,11 @@ class ProxmoxClient:
                     os_type=os_type,
                     tags=tags,
                 )
+                status = _normalize_status(rv.get("status"))
+                if fetch_guest_agent:
+                    guest_ips, ip_status, ip_reason = self._safe_get_guest_ips(node_name, vmid, status)
+                else:
+                    guest_ips, ip_status, ip_reason = (), "unresolved", "guest agent discovery skipped"
                 guests.append(
                     DiscoveredGuest(
                         pve_host_id=self.host.host_id,
@@ -400,9 +486,13 @@ class ProxmoxClient:
                         vmid=vmid,
                         name=name,
                         guest_type="qemu",
-                        status=_normalize_status(rv.get("status")),
+                        status=status,
                         os_family=os_family,
                         os_type=os_type,
+                        guest_ip=guest_ips[0] if guest_ips else None,
+                        guest_ips=guest_ips,
+                        ip_resolution_status=ip_status,
+                        ip_resolution_reason=ip_reason,
                         cpus=_safe_int(rv.get("cpus")),
                         cpu_usage_ratio=_safe_float(rv.get("cpu")),
                         mem_used_bytes=_safe_int(rv.get("mem")),
@@ -441,6 +531,8 @@ class ProxmoxClient:
                         status=_normalize_status(rl.get("status")),
                         os_family=os_family,
                         os_type=os_type,
+                        ip_resolution_status="unresolved",
+                        ip_resolution_reason="LXC guest IP discovery not supported via QEMU guest agent",
                         cpus=_safe_int(rl.get("cpus")),
                         cpu_usage_ratio=_safe_float(rl.get("cpu")),
                         mem_used_bytes=_safe_int(rl.get("mem")),
@@ -480,6 +572,7 @@ def discover_all_hosts(
     backoff_seconds: float = DEFAULT_BACKOFF_SECONDS,
     client_factory: Callable[..., ProxmoxClient] | None = None,
     fetch_os_config: bool = True,
+    fetch_guest_agent: bool = True,
 ) -> list[HostDiscoveryResult]:
     """Discover each standalone Proxmox host independently; never fail the whole batch."""
     results: list[HostDiscoveryResult] = []
@@ -493,7 +586,12 @@ def discover_all_hosts(
                 max_retries=max_retries,
                 backoff_seconds=backoff_seconds,
             )
-            results.append(client.discover(fetch_os_config=fetch_os_config))
+            results.append(
+                client.discover(
+                    fetch_os_config=fetch_os_config,
+                    fetch_guest_agent=fetch_guest_agent,
+                )
+            )
         except ProxmoxAPIError as exc:
             logger.error("Discovery failed for host=%s: %s", host.host_id, exc)
             results.append(

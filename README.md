@@ -8,15 +8,8 @@ Production-oriented, reusable monitoring platform for **three independent (stand
 
 - **Milestone 1 (Complete):** Project foundation, architecture & security docs, config loader, structured JSON logging with secret redaction, atomic writes, timestamped backups & rollback, deterministic Grafana VM UID generator, 10-command CLI skeleton.
 - **Milestone 2 (Complete):** Read-only multi-host Proxmox API client (`GET`-only, per-host `PVEAPIToken`, default TLS verification, timeout/retry with exponential backoff), node/QEMU/LXC/storage discovery, OS family classification (`linux`, `kali`, `windows`, `other`), JSON & CSV inventory reports, idempotent `add-proxmox` / `remove-proxmox`.
-- **Milestone 2.1 (Complete):** Security hardening & reliability baseline:
-  - `allow_redirects=False` and rejection of all HTTP `3xx` redirects in `ProxmoxClient`.
-  - Strict GET-only `_request()` boundary, RFC-1123 hostname validation, strict port validation (rejects `bool` / non-`int`), node-name allowlist, and API endpoint path-traversal rejection via shared `validators.py`.
-  - `fcntl.flock` exclusive advisory lock and pre-replace `load_config()` validation in `host_registry.py`.
-  - `0700` backup directories, `0600` sensitive files, explicit symlink rejection in `fs_utils.py`.
-  - Traceback and short-secret redaction in `logging_utils.py`.
-  - CSV spreadsheet formula-injection sanitization in `reports.py`.
-  - CLI bounds validation for `--timeout` and `--retries`.
-  - Local Git repository initialized with baseline commit (no remote configured).
+- **Milestone 2.1 (Complete):** Security hardening (`allow_redirects=False`, endpoint/node path validation, RFC-1123 & strict port validation, `fcntl.flock` registry locking, `0700` backup dirs, `0600` sensitive files, symlink rejection, traceback & short-secret redaction, CSV formula-injection defense, CLI arg validation) and local Git baseline.
+- **Milestone 3 (Complete):** Prometheus `file_sd` target generation & safe synchronization (`sync-targets`), multi-module exporter profiles (`linux`, `windows`, `proxmox_node`) with per-host/guest overrides, read-only QEMU Guest Agent IP discovery (`GET .../agent/network-get-interfaces`), IPv4/IPv6 formatting, duplicate detection, configurable Linux/Windows/Proxmox alert rules, and Prometheus integration guide. **Exporters are NOT installed by Milestone 3.**
 
 ## Architecture Overview
 
@@ -102,6 +95,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 ## Documentation
 
+- [Prometheus Integration Guide](docs/prometheus-integration.md)
 - [Architecture](docs/architecture.md)
 - [Implementation Plan](docs/implementation-plan.md)
 - [Repository Structure](docs/repository-structure.md)

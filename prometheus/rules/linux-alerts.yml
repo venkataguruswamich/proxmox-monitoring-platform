@@ -1,0 +1,47 @@
+groups:
+- name: proxmox_linux_guest_alerts
+  rules:
+  - alert: LinuxInstanceDown
+    expr: up{job="proxmox-linux"} == 0
+    for: 5m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: 'Linux guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id
+        }})'
+      description: Node Exporter target {{ $labels.instance }} on host {{ $labels.host_id
+        }} has been unreachable for {{ $value }}. Verify whether the VM is intentionally
+        stopped.
+  - alert: LinuxHighCPUUsage
+    expr: 100 - (avg by (instance, host_id, guest_id, vm_name) (rate(node_cpu_seconds_total{mode="idle",job="proxmox-linux"}[5m]))
+      * 100) > 85.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: High CPU on Linux guest {{ $labels.vm_name }}
+      description: CPU usage exceeded 85.0% for 10m.
+  - alert: LinuxHighMemoryUsage
+    expr: (1 - (node_memory_MemAvailable_bytes{job="proxmox-linux"} / node_memory_MemTotal_bytes{job="proxmox-linux"}))
+      * 100 > 90.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: High memory usage on Linux guest {{ $labels.vm_name }}
+      description: Memory usage exceeded 90.0% for 10m.
+  - alert: LinuxLowFilesystemSpace
+    expr: (node_filesystem_avail_bytes{job="proxmox-linux",fstype!~"tmpfs|overlay|squashfs"}
+      / node_filesystem_size_bytes{job="proxmox-linux",fstype!~"tmpfs|overlay|squashfs"})
+      * 100 < 15.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: Low filesystem space on Linux guest {{ $labels.vm_name }} ({{ $labels.mountpoint
+        }})
+      description: Available filesystem space dropped below 15.0%.
