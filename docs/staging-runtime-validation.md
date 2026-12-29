@@ -20,9 +20,15 @@
 - Dashboard PromQL spot-checks: nodes=`1`, qemu=`1`, lxc=`1`, availability=`100%`, node memory=`25%`, storage=`25%`.
 - Alert rules loaded via `/api/v1/rules`: all **10 rules** `health=ok`, `state=inactive`, `lastError=null`.
 
-## 3. Failure & Recovery Test
-- Stopped `proxmox-mon-mock-exporters-staging` -> after 20s: all 4 targets `health=down`; `LinuxInstanceDown`, `ProxmoxNodeExporterDown`, `ProxmoxMonitoringTargetDown`, and `WindowsInstanceDown` transitioned to `state=pending` (**PASS**).
-- Restarted `proxmox-mon-mock-exporters-staging` -> after 25s: all 4 targets `health=up`; all 4 alerts returned to `state=inactive` (**PASS**).
+## 3. Failure, Firing & Recovery Tests
+- **Milestone 7.1C (all 4 down alerts):** Stopped `proxmox-mon-mock-exporters-staging` -> after 20s: all 4 targets `health=down`; `LinuxInstanceDown`, `ProxmoxNodeExporterDown`, `ProxmoxMonitoringTargetDown`, and `WindowsInstanceDown` transitioned to `state=pending`. Restarted -> after 25s: all 4 targets `health=up`; all 4 alerts returned to `state=inactive` (**PASS**).
+- **Milestone 7.2 (full `inactive -> pending -> firing -> inactive` on unmodified `ProxmoxMonitoringTargetDown`, `for: 2m`):**
+  - `2026-12-29T21:03:14Z` — `state=inactive` (normal)
+  - `2026-12-29T21:03:40Z` — `state=pending` (after stopping `mock-exporters`)
+  - `2026-12-29T21:05:55Z` — `state=firing` (after exceeding `for: 2m`)
+  - `2026-12-29T21:06:26Z` — `state=inactive` (after restarting `mock-exporters`)
+  - Staging stack stopped cleanly afterward (`docker compose -f staging/docker-compose.yml down`).
+- **Remaining `for: 10m` alerts** (CPU, memory, disk) were not held for 10m+ in this session and remain **NOT VERIFIED** for `pending -> firing` transition.
 
 ## 4. Grafana Runtime Results (Real Grafana over Staging Prometheus)
 - `/api/health`: `{"database": "ok", "version": "13.4.0"}` (**PASS**)

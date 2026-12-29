@@ -1,38 +1,37 @@
-# Metric Compatibility Matrix
+# Metric Compatibility Matrix (Updated — Milestone 7.2)
 
-> **All metrics below are `NOT VERIFIED` against live production exporters.** Local validation verified YAML/JSON syntax and PromQL structure only.
+**Evidence Classification:**
+- `VERIFIED`: Supported by an authoritative local source or actual exporter output.
+- `MOCK-VERIFIED`: Verified only in isolated staging Prometheus against `staging/mock_exporters/server.py` (does **not** prove real exporter compatibility).
+- `ASSUMED`: Based on documentation / untested version assumption.
+- `NOT VERIFIED`: No reliable evidence available locally.
 
-| Component | Metric | Expected Exporter | Version Assumption | Used In | Status |
+| Component | Metric | Expected Exporter | Version Assumption | Evidence | Live Status |
 | --- | --- | --- | --- | --- | --- |
-| Proxmox | `up{job="proxmox-pve"}` | Prometheus / `pve-exporter` | Any | Overview, Node, `proxmox-alerts.yml` | **NOT VERIFIED** |
-| Proxmox | `pve_up` | `pve-exporter` | Verify deployed image | Overview, Individual VM | **NOT VERIFIED** |
-| Proxmox | `pve_cpu_usage_ratio` | `pve-exporter` | Verify deployed image | Overview | **NOT VERIFIED** |
-| Proxmox | `pve_memory_usage_bytes` | `pve-exporter` | Verify deployed image | Overview, Individual VM | **NOT VERIFIED** |
-| Proxmox | `pve_memory_size_bytes` | `pve-exporter` | Verify deployed image | Overview | **NOT VERIFIED** |
-| Proxmox | `pve_disk_usage_bytes` | `pve-exporter` | Verify deployed image | Overview storage only (not LXC guest FS) | **NOT VERIFIED** |
-| Proxmox | `pve_disk_size_bytes` | `pve-exporter` | Verify deployed image | Overview storage, Individual VM capacity | **NOT VERIFIED** |
-| Proxmox Node | `up{job="proxmox-nodes"}` | Prometheus / `node_exporter` | Any | Overview, Node, `proxmox-alerts.yml` | **NOT VERIFIED** |
-| Linux | `up{job="proxmox-linux"}` | Prometheus / `node_exporter` | Any | Overview, Linux VMs, `linux-alerts.yml` | **NOT VERIFIED** |
-| Linux | `node_cpu_seconds_total` | `node_exporter` | `1.10.2` (pilot) | Node, Linux VMs, Individual VM, `linux-alerts.yml` | **NOT VERIFIED** |
-| Linux | `node_memory_MemAvailable_bytes` | `node_exporter` | `1.10.2` | Node, Linux VMs, Individual VM, `linux-alerts.yml` | **NOT VERIFIED** |
-| Linux | `node_memory_MemTotal_bytes` | `node_exporter` | `1.10.2` | Node, Linux VMs, Individual VM, `linux-alerts.yml` | **NOT VERIFIED** |
-| Linux | `node_filesystem_avail_bytes` | `node_exporter` | `1.10.2` | Node, Linux VMs, `linux-alerts.yml` | **NOT VERIFIED** |
-| Linux | `node_filesystem_size_bytes` | `node_exporter` | `1.10.2` | Node, Linux VMs, `linux-alerts.yml` | **NOT VERIFIED** |
-| Linux | `node_disk_read_bytes_total` | `node_exporter` | `1.10.2` | Linux VMs | **NOT VERIFIED** |
-| Linux | `node_disk_written_bytes_total` | `node_exporter` | `1.10.2` | Linux VMs | **NOT VERIFIED** |
-| Linux | `node_network_receive_bytes_total` | `node_exporter` | `1.10.2` | Node, Linux VMs | **NOT VERIFIED** |
-| Linux | `node_network_transmit_bytes_total` | `node_exporter` | `1.10.2` | Linux VMs | **NOT VERIFIED** |
-| Linux | `node_boot_time_seconds` | `node_exporter` | `1.10.2` | Linux VMs | **NOT VERIFIED** |
-| Windows | `up{job="proxmox-windows"}` | Prometheus / `windows_exporter` | Any | Overview, Windows VMs, `windows-alerts.yml` | **NOT VERIFIED** |
-| Windows | `windows_cpu_time_total` | `windows_exporter` | `0.29.x` | Windows VMs, Individual VM, `windows-alerts.yml` | **NOT VERIFIED** |
-| Windows | `windows_os_physical_memory_free_bytes` | `windows_exporter` | Pre-0.29 / alias on 0.29+ | Windows VMs, Individual VM, `windows-alerts.yml` | **NOT VERIFIED** |
-| Windows | `windows_cs_physical_memory_bytes` | `windows_exporter` | Pre-0.29 / alias on 0.29+ | Windows VMs, Individual VM, `windows-alerts.yml` | **NOT VERIFIED** |
-| Windows | `windows_logical_disk_free_bytes` | `windows_exporter` | `0.29.x` | Windows VMs, `windows-alerts.yml` | **NOT VERIFIED** |
-| Windows | `windows_logical_disk_size_bytes` | `windows_exporter` | `0.29.x` | Windows VMs, `windows-alerts.yml` | **NOT VERIFIED** |
-| Windows | `windows_net_bytes_received_total` | `windows_exporter` | `0.29.x` | Windows VMs | **NOT VERIFIED** |
-| Windows | `windows_net_bytes_sent_total` | `windows_exporter` | `0.29.x` | Windows VMs | **NOT VERIFIED** |
-| Windows | `windows_system_system_up_time` | `windows_exporter` | `0.29.x` | Windows VMs | **NOT VERIFIED** |
+| Prometheus | `up` (`job="proxmox-pve"`, `proxmox-nodes`, `proxmox-linux`, `proxmox-windows`) | Prometheus | `v3.13.7` | **VERIFIED** (native Prometheus scrape metric) | Verified in staging |
+| Proxmox / `pve-exporter` | `pve_up` | `pve-exporter` | Verify deployed image | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Proxmox / `pve-exporter` | `pve_cpu_usage_ratio` | `pve-exporter` | Verify deployed image | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Proxmox / `pve-exporter` | `pve_cpu_usage_limit` | `pve-exporter` | Verify deployed image | **ASSUMED** | **NOT VERIFIED** live |
+| Proxmox / `pve-exporter` | `pve_memory_usage_bytes` | `pve-exporter` | Verify deployed image | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Proxmox / `pve-exporter` | `pve_memory_size_bytes` | `pve-exporter` | Verify deployed image | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Proxmox / `pve-exporter` | `pve_disk_usage_bytes` | `pve-exporter` | Verify deployed image | **MOCK-VERIFIED** (storage only; never LXC guest FS) | **NOT VERIFIED** live |
+| Proxmox / `pve-exporter` | `pve_disk_size_bytes` | `pve-exporter` | Verify deployed image | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_cpu_seconds_total` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_memory_MemAvailable_bytes` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_memory_MemTotal_bytes` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_filesystem_avail_bytes` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_filesystem_size_bytes` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_disk_read_bytes_total`, `node_disk_written_bytes_total` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_network_receive_bytes_total`, `node_network_transmit_bytes_total` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_boot_time_seconds` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Linux | `node_load1`, `node_uname_info` | `node_exporter` | `1.10.2` | **ASSUMED** (`node_uname_info` in missing-metric mock only) | **NOT VERIFIED** live |
+| Windows | `windows_cpu_time_total` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Windows | `windows_os_physical_memory_free_bytes` | `windows_exporter` | Pre-0.29 / alias on 0.29+ | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Windows | `windows_cs_physical_memory_bytes` | `windows_exporter` | Pre-0.29 / alias on 0.29+ | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Windows | `windows_os_physical_memory_total_bytes` | `windows_exporter` | Version-dependent (`v0.29+` uses `windows_memory_*`) | **ASSUMED** | **NOT VERIFIED** live |
+| Windows | `windows_logical_disk_free_bytes`, `windows_logical_disk_size_bytes` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Windows | `windows_net_bytes_received_total`, `windows_net_bytes_sent_total` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
+| Windows | `windows_system_system_up_time` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
 
-## Label Alignment Note (Resolved in Milestone 6.1)
-- Canonical host label across `target_generator.py`, `config/alert_rules.yml.example`, `prometheus/rules/*.yml`, and `dashboard_generator.py` is **`host_id`**.
-- Live `pve-exporter` relabeling on production must ensure `host_id` is attached consistently (still **NOT VERIFIED** against live `EXFSERVPS1`).
+## Canonical Host Identity Label
+All generated targets (`target_generator.py`), alert rules (`alert_rules.py`, `config/alert_rules.yml.example`), staging fixtures, and Grafana dashboards (`dashboard_generator.py`) consistently use **`host_id`**. Verified zero legacy `pve_host_id` label references in generated dashboards or alert rules.
