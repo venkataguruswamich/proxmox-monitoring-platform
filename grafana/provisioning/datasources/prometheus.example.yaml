@@ -1,0 +1,12 @@
+# Example Prometheus datasource provisioning config.
+# Map 'uid' to your existing Prometheus datasource UID — do NOT create duplicates.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus-main
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

@@ -10,7 +10,16 @@ from typing import Sequence
 
 from . import __version__
 from .config import ConfigError, load_config
+from .dashboard_generator import (
+    DEFAULT_DATASOURCE_UID,
+    generate_dashboards,
+    write_dashboards,
+)
+from .dashboard_models import DashboardValidationError, validate_dashboard_json
+from .dashboard_registry import DashboardRegistryError, load_registry
+from .dashboard_sync import sync_dashboards
 from .fs_utils import create_backup, list_backups, rollback_file
+from .grafana_client import GrafanaAPIError, GrafanaClient
 from .host_registry import add_proxmox_host, remove_proxmox_host
 from .logging_utils import configure_logging
 from .profile_manager import load_profile_config
@@ -24,7 +33,6 @@ from .target_generator import generate_targets
 from .target_sync import TargetSyncError, sync_targets
 
 NOT_YET_IMPLEMENTED_MILESTONE = {
-    "sync-dashboards": "Milestone 4",
     "install-exporters": "Milestone 5",
 }
 
@@ -148,7 +156,29 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow removing stale targets for reachable hosts (default preserves existing targets)",
     )
-    sub.add_parser("sync-dashboards", help="Generate and sync Grafana dashboards (UID-stable)")
+    sd_p = sub.add_parser(
+        "sync-dashboards", help="Generate and sync Grafana dashboards (UID-stable)"
+    )
+    sd_p.add_argument("--grafana-url", help="Override Grafana URL from config")
+    sd_p.add_argument("--output-dir", default="grafana", help="Directory for generated dashboard JSON files")
+    sd_p.add_argument("--registry", default="grafana/registry.json", help="Managed dashboard ownership registry path")
+    sd_p.add_argument("--datasource-uid", default=DEFAULT_DATASOURCE_UID, help="Existing Prometheus datasource UID")
+    sd_p.add_argument("--backup-dir", default="backups", help="Backup destination directory")
+    sd_p.add_argument("--include-individual-vms", action="store_true", help="Generate individual QEMU VM dashboards")
+    sd_p.add_argument("--max-individual-vms", type=int, default=100, help="Cap for individual VM dashboards")
+    sd_p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
+
+    vd_p = sub.add_parser(
+        "validate-dashboards", help="Validate local Grafana dashboard JSON files"
+    )
+    vd_p.add_argument("--dir", default="grafana/dashboards", help="Directory containing dashboard JSON files")
+    vd_p.add_argument("--datasource-uid", help="Verify dashboards reference this Prometheus datasource UID")
+
+    lm_p = sub.add_parser(
+        "list-managed-dashboards", help="List dashboards tracked in the ownership registry"
+    )
+    lm_p.add_argument("--registry", default="grafana/registry.json", help="Managed dashboard ownership registry path")
+
     sub.add_parser("health-check", help="Validate configuration, targets, and exporter health")
 
     bak_p = sub.add_parser("backup", help="Create a timestamped backup of a configuration file")
@@ -397,6 +427,134 @@ def _cmd_sync_targets(args: argparse.Namespace, logger, redactor) -> int:
     return 0
 
 
+def _cmd_validate_dashboards(args: argparse.Namespace, logger) -> int:
+    base = Path(args.dir)
+    if not base.is_dir():
+        logger.error("Dashboard directory not found: %s", base)
+        return 2
+    files = sorted(base.rglob("*.json"))
+    if not files:
+        logger.warning("No dashboard JSON files found under %s", base)
+        return 0
+    errors: list[str] = []
+    seen_uids: set[str] = set()
+    for fp in files:
+        try:
+            doc = json.loads(fp.read_text(encoding="utf-8"))
+            validate_dashboard_json(
+                doc,
+                label=str(fp),
+                required_datasource_uid=args.datasource_uid,
+            )
+            uid = doc["uid"]
+            if uid in seen_uids:
+                raise DashboardValidationError(f"Duplicate dashboard UID {uid!r} in {fp}")
+            seen_uids.add(uid)
+        except (ValueError, DashboardValidationError, OSError) as exc:
+            errors.append(str(exc))
+    if errors:
+        for err in errors:
+            logger.error("Dashboard validation failed: %s", err)
+        return 2
+    logger.info("Validated %d dashboard JSON file(s) successfully.", len(files))
+    print(json.dumps({"validated": len(files), "uids": sorted(seen_uids)}, indent=2))
+    return 0
+
+
+def _cmd_list_managed_dashboards(args: argparse.Namespace, logger) -> int:
+    try:
+        records = load_registry(args.registry)
+    except (DashboardRegistryError, ValueError) as exc:
+        logger.error("Failed to read dashboard registry: %s", exc)
+        return 2
+    payload = {
+        "registry": args.registry,
+        "count": len(records),
+        "dashboards": [records[uid].to_dict() for uid in sorted(records.keys())],
+    }
+    print(json.dumps(payload, indent=2))
+    return 0
+
+
+def _cmd_sync_dashboards(args: argparse.Namespace, logger, redactor) -> int:
+    if args.timeout <= 0:
+        logger.error("Invalid --timeout %s: must be > 0", args.timeout)
+        return 2
+    if args.max_individual_vms < 0:
+        logger.error("Invalid --max-individual-vms %s: must be >= 0", args.max_individual_vms)
+        return 2
+
+    dashboards = generate_dashboards(
+        datasource_uid=args.datasource_uid,
+        include_individual_vms=False,
+        max_individual_vms=args.max_individual_vms,
+    )
+
+    if args.dry_run:
+        logger.info(
+            "DRY-RUN: generated %d dashboard(s) locally (no Grafana API calls made)",
+            len(dashboards),
+        )
+        print(
+            json.dumps(
+                {
+                    "dry_run": True,
+                    "output_dir": args.output_dir,
+                    "datasource_uid": args.datasource_uid,
+                    "include_individual_vms": bool(args.include_individual_vms),
+                    "dashboards": [
+                        {"uid": d.uid, "title": d.title, "type": d.dashboard_type, "path": d.relative_path}
+                        for d in dashboards
+                    ],
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    try:
+        cfg = load_config(args.config, require_secrets=False)
+        redactor.add_secrets(cfg.collect_secrets())
+    except ConfigError as exc:
+        logger.error("Configuration error: %s", exc)
+        return 2
+
+    grafana_url = (args.grafana_url or cfg.monitoring.grafana_url).strip()
+    if not grafana_url:
+        logger.error("Grafana URL is required (use --grafana-url or GRAFANA_URL env var)")
+        return 2
+
+    if not _confirm(
+        f"Synchronize {len(dashboards)} dashboard(s) to {grafana_url} and {args.output_dir}?",
+        auto_yes=args.yes,
+    ):
+        logger.warning("Aborted sync-dashboards: confirmation not granted.")
+        return 1
+
+    try:
+        client = GrafanaClient(
+            grafana_url,
+            cfg.monitoring.grafana_api_token,
+            timeout=args.timeout,
+            protected_uids=cfg.monitoring.protected_dashboard_uids,
+        )
+        write_dashboards(dashboards, args.output_dir)
+        plan = sync_dashboards(
+            dashboards,
+            client,
+            args.registry,
+            backup_dir=args.backup_dir,
+            protected_uids=cfg.monitoring.protected_dashboard_uids,
+            dry_run=False,
+        )
+    except (GrafanaAPIError, DashboardRegistryError, ValueError, OSError) as exc:
+        logger.error("sync-dashboards failed: %s", exc)
+        return 2
+
+    print(json.dumps(plan.to_summary_dict(), indent=2))
+    return 0
+
+
 def _cmd_health_check(args: argparse.Namespace, logger) -> int:
     try:
         cfg = load_config(args.config, require_secrets=False)
@@ -478,6 +636,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_remove_proxmox(args, logger)
     if cmd == "sync-targets":
         return _cmd_sync_targets(args, logger, redactor)
+    if cmd == "sync-dashboards":
+        return _cmd_sync_dashboards(args, logger, redactor)
+    if cmd == "validate-dashboards":
+        return _cmd_validate_dashboards(args, logger)
+    if cmd == "list-managed-dashboards":
+        return _cmd_list_managed_dashboards(args, logger)
     if cmd == "health-check":
         return _cmd_health_check(args, logger)
     if cmd == "backup":

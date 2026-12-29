@@ -213,6 +213,33 @@ class TestCli(unittest.TestCase):
             self.assertTrue(json.loads(buf2.getvalue())["applied"])
             self.assertTrue((out_dir / "linux.json").is_file())
 
+    def test_dashboard_cli_commands(self):
+        # validate-dashboards on generated grafana/dashboards
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc_val = main([
+                "validate-dashboards",
+                "--dir", str(REPO_ROOT / "grafana" / "dashboards"),
+                "--datasource-uid", "prometheus-main",
+            ])
+        self.assertEqual(rc_val, 0)
+        self.assertEqual(json.loads(buf.getvalue())["validated"], 4)
+
+        # sync-dashboards --dry-run
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            rc_dry = main(["--dry-run", "sync-dashboards"])
+        self.assertEqual(rc_dry, 0)
+        self.assertTrue(json.loads(buf2.getvalue())["dry_run"])
+
+        # list-managed-dashboards on empty non-existent registry
+        with tempfile.TemporaryDirectory() as tmp:
+            buf3 = io.StringIO()
+            with redirect_stdout(buf3):
+                rc_list = main(["list-managed-dashboards", "--registry", str(Path(tmp) / "registry.json")])
+            self.assertEqual(rc_list, 0)
+            self.assertEqual(json.loads(buf3.getvalue())["count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

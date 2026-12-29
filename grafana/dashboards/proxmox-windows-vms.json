@@ -1,0 +1,338 @@
+{
+  "description": "Guest OS metrics for Windows QEMU VMs monitored via Windows Exporter.",
+  "editable": true,
+  "id": null,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "1 = UP, 0 = DOWN / Stopped / Unreachable",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "up{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Windows VM Availability",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "avg(up{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}) * 100",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Windows Exporter Health",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "Requires metric validation against installed windows_exporter version.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "time() - windows_system_system_up_time{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}",
+          "legendFormat": "{{vm_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "System Uptime",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 4,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "100 - (avg by (vm_name, guest_id) (rate(windows_cpu_time_total{mode=\"idle\",job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m])) * 100)",
+          "legendFormat": "{{vm_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "CPU Utilization",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "Version-dependent: windows_exporter v0.29+ exposes windows_memory_* aliases.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 5,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "(1 - (windows_os_physical_memory_free_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"} / windows_cs_physical_memory_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"})) * 100",
+          "legendFormat": "{{vm_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Memory Utilization",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "id": 6,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "(1 - (windows_logical_disk_free_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",volume!~\"HarddiskVolume.*\"} / windows_logical_disk_size_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",volume!~\"HarddiskVolume.*\"})) * 100",
+          "legendFormat": "{{vm_name}} {{volume}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Logical Disk Utilization",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 7,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "rate(windows_net_bytes_received_total{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m]) + rate(windows_net_bytes_sent_total{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m])",
+          "legendFormat": "{{vm_name}} {{nic}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Network Traffic",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "proxmox",
+    "windows",
+    "qemu",
+    "managed"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "Proxmox Host",
+        "multi": true,
+        "name": "host_id",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-windows\"}, host_id)",
+          "refId": "Var-host_id"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "VM Name",
+        "multi": true,
+        "name": "vm_name",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-windows\",host_id=~\"$host_id\"}, vm_name)",
+          "refId": "Var-vm_name"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "Guest ID",
+        "multi": true,
+        "name": "guest_id",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-windows\",host_id=~\"$host_id\"}, guest_id)",
+          "refId": "Var-guest_id"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "Environment",
+        "multi": true,
+        "name": "environment",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-windows\"}, environment)",
+          "refId": "Var-environment"
+        },
+        "refresh": 2,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Proxmox Windows VMs",
+  "uid": "proxmox-windows-vms",
+  "version": 1
+}

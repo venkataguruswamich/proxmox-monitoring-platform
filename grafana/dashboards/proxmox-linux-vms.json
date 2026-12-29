@@ -1,0 +1,371 @@
+{
+  "description": "Guest OS metrics for Linux and Kali QEMU VMs monitored via Node Exporter.",
+  "editable": true,
+  "id": null,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "1 = UP, 0 = DOWN / Stopped / Unreachable",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "up{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Linux VM Availability",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "avg(up{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}) * 100",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Exporter Health",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "time() - node_boot_time_seconds{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}",
+          "legendFormat": "{{vm_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Uptime",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 4,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "100 - (avg by (vm_name, guest_id) (rate(node_cpu_seconds_total{mode=\"idle\",job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m])) * 100)",
+          "legendFormat": "{{vm_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "CPU Utilization",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 5,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "(1 - (node_memory_MemAvailable_bytes{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"} / node_memory_MemTotal_bytes{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"})) * 100",
+          "legendFormat": "{{vm_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Memory Utilization",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 12
+      },
+      "id": 6,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "(1 - (node_filesystem_avail_bytes{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",fstype!~\"tmpfs|overlay|squashfs\"})) * 100",
+          "legendFormat": "{{vm_name}} {{mountpoint}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Filesystem Usage",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 12
+      },
+      "id": 7,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "rate(node_disk_read_bytes_total{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m]) + rate(node_disk_written_bytes_total{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m])",
+          "legendFormat": "{{vm_name}} {{device}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Disk I/O",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-main"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 12
+      },
+      "id": 8,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-main"
+          },
+          "expr": "rate(node_network_receive_bytes_total{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",device!=\"lo\"}[5m]) + rate(node_network_transmit_bytes_total{job=\"proxmox-linux\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",device!=\"lo\"}[5m])",
+          "legendFormat": "{{vm_name}} {{device}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Network Traffic",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "proxmox",
+    "linux",
+    "qemu",
+    "managed"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "Proxmox Host",
+        "multi": true,
+        "name": "host_id",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-linux\"}, host_id)",
+          "refId": "Var-host_id"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "VM Name",
+        "multi": true,
+        "name": "vm_name",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-linux\",host_id=~\"$host_id\"}, vm_name)",
+          "refId": "Var-vm_name"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "Guest ID",
+        "multi": true,
+        "name": "guest_id",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-linux\",host_id=~\"$host_id\"}, guest_id)",
+          "refId": "Var-guest_id"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus-main"
+        },
+        "includeAll": true,
+        "label": "Environment",
+        "multi": true,
+        "name": "environment",
+        "query": {
+          "query": "label_values(up{job=\"proxmox-linux\"}, environment)",
+          "refId": "Var-environment"
+        },
+        "refresh": 2,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Proxmox Linux VMs",
+  "uid": "proxmox-linux-vms",
+  "version": 1
+}
