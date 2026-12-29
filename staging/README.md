@@ -2,7 +2,10 @@
 
 All staging configurations bind strictly to `127.0.0.1` on non-conflicting ports (`19090` Prometheus, `13000` Grafana). The `mock-exporters` service runs internally on `staging-net` with **zero published host/LAN ports**. No floating `:latest` tags are used.
 
-## Image Inventory (Digest-Pinned; NO Containers Started Yet)
+## Runtime Validation Status (Milestone 7.1C)
+Full runtime validation completed and documented in [docs/staging-runtime-validation.md](../docs/staging-runtime-validation.md). Containers were stopped cleanly with `docker compose -f staging/docker-compose.yml down` (named volumes preserved).
+
+## Image Inventory (Digest-Pinned)
 
 See [image-inventory.md](image-inventory.md) for verified image IDs and `RepoDigests`:
 - `prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9` (`v3.13.7`)
