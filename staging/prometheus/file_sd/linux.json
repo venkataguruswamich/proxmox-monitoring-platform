@@ -10,7 +10,7 @@
       "vm_name": "staging-ubuntu-01"
     },
     "targets": [
-      "127.0.0.1:19100"
+      "mock-exporters:19100"
     ]
   }
 ]

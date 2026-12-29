@@ -9,7 +9,7 @@
       "os_family": "proxmox_node"
     },
     "targets": [
-      "127.0.0.1:19101"
+      "mock-exporters:19101"
     ]
   }
 ]

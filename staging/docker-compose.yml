@@ -1,12 +1,54 @@
-# Isolated local staging Compose stack.
-# Localhost-only bindings, non-conflicting ports, no Docker socket, no host network.
-# NOTE: Do NOT run `docker compose up` until you explicitly approve pulling
-# prom/prometheus and grafana/grafana images (not present locally).
+# Isolated local staging Compose stack (Milestone 7.1A preflight).
+#
+# Safety controls:
+# - Localhost-only port bindings (127.0.0.1:19090 Prometheus, 127.0.0.1:13000 Grafana).
+# - Mock exporter service has NO published host/LAN ports (internal staging-net only).
+# - No host networking, no Docker socket, no privileged containers, no floating `latest` tags.
+# - Read-only config mounts and separate named data volumes.
+#
+# NOTE: Do NOT pull or start containers until you explicitly approve acquiring:
+#   - prom/prometheus:v3.13.7
+#   - grafana/grafana:13.4.0
+#   - python:3.12-slim (for isolated mock-exporters service)
+# After approved pull, replace tags with recorded RepoDigest (`@sha256:...`).
 
 services:
+  mock-exporters:
+    image: python:3.12-slim
+    container_name: proxmox-mon-mock-exporters-staging
+    command:
+      - "python3"
+      - "/app/server.py"
+      - "--bind"
+      - "0.0.0.0"
+      - "--linux-port"
+      - "19100"
+      - "--node-port"
+      - "19101"
+      - "--windows-port"
+      - "19182"
+      - "--proxmox-port"
+      - "19221"
+    volumes:
+      - ./mock_exporters:/app:ro
+    networks:
+      - staging-net
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:19100/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: "no"
+
   prometheus-staging:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.13.7
     container_name: proxmox-mon-prometheus-staging
+    depends_on:
+      mock-exporters:
+        condition: service_healthy
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
@@ -18,18 +60,26 @@ services:
       - ./prometheus/alerts:/etc/prometheus/alerts:ro
       - ./prometheus/file_sd:/etc/prometheus/file_sd:ro
       - prometheus_staging_data:/prometheus
+    networks:
+      - staging-net
     security_opt:
       - no-new-privileges:true
     read_only: true
     tmpfs:
       - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     restart: "no"
 
   grafana-staging:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.4.0
     container_name: proxmox-mon-grafana-staging
     depends_on:
-      - prometheus-staging
+      prometheus-staging:
+        condition: service_healthy
     ports:
       - "127.0.0.1:13000:3000"
     environment:
@@ -39,9 +89,21 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ../grafana/dashboards:/var/lib/grafana/dashboards/proxmox:ro
       - grafana_staging_data:/var/lib/grafana
+    networks:
+      - staging-net
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     restart: "no"
+
+networks:
+  staging-net:
+    driver: bridge
+    internal: false
 
 volumes:
   prometheus_staging_data:

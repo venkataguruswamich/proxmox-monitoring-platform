@@ -174,3 +174,64 @@ class MockExporterServer:
         self._server.shutdown()
         self._server.server_close()
         self._thread.join(timeout=2.0)
+
+
+def main() -> int:
+    """Run mock exporter HTTP server (defaults to 127.0.0.1 binding)."""
+    import argparse
+    import signal
+
+    parser = argparse.ArgumentParser(description="Mock Prometheus exporter for isolated staging")
+    parser.add_argument("--bind", default="127.0.0.1", help="Bind address (use 0.0.0.0 ONLY inside isolated Compose network)")
+    parser.add_argument("--linux-port", type=int, default=19100)
+    parser.add_argument("--node-port", type=int, default=19101)
+    parser.add_argument("--windows-port", type=int, default=19182)
+    parser.add_argument("--proxmox-port", type=int, default=19221)
+    args = parser.parse_args()
+
+    def _start_listener(kind: Literal["linux", "windows", "proxmox"], port: int) -> ThreadingHTTPServer:
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                if self.path.startswith("/health"):
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b"ok\n")
+                    return
+                if kind == "linux":
+                    body = render_linux_metrics("normal")
+                elif kind == "windows":
+                    body = render_windows_metrics("normal")
+                else:
+                    body = render_proxmox_metrics("normal")
+                data = body.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, format: str, *args) -> None:  # noqa: A002
+                return
+
+        srv = ThreadingHTTPServer((args.bind, port), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv
+
+    servers = [
+        _start_listener("linux", args.linux_port),
+        _start_listener("linux", args.node_port),
+        _start_listener("windows", args.windows_port),
+        _start_listener("proxmox", args.proxmox_port),
+    ]
+    stop_event = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop_event.set())
+    signal.signal(signal.SIGINT, lambda *_: stop_event.set())
+    stop_event.wait()
+    for srv in servers:
+        srv.shutdown()
+        srv.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

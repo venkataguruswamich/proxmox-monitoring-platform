@@ -1,10 +1,12 @@
-# Staging Security Review (Milestone 7)
+# Staging Security Review (Milestone 7.1A)
 
 | Control | Status | Evidence |
 | --- | --- | --- |
-| Localhost-only bindings (`127.0.0.1:19090`, `127.0.0.1:13000`) | **PASS** | `staging/docker-compose.yml` |
-| No Docker socket mount, no host networking, `no-new-privileges:true` | **PASS** | `staging/docker-compose.yml` |
+| Localhost-only bindings (`127.0.0.1:19090`, `127.0.0.1:13000`) | **PASS** | `staging/docker-compose.yml` + `test_docker_compose_preflight_security_and_mounts` |
+| Mock exporter has ZERO published host/LAN ports | **PASS** | `staging/docker-compose.yml` (`mock-exporters` on `staging-net` only) |
+| No floating `:latest` image tags | **PASS** | Pinned to `v3.13.7`, `13.4.0`, `3.12-slim` |
+| Immutable `@sha256:...` digests pinned | **NOT VERIFIED** | Pending explicitly approved image pull |
+| No Docker socket mount, no host network, no privileged containers, `no-new-privileges:true` | **PASS** | Verified by `test_docker_compose_preflight_security_and_mounts` |
+| Health checks on all 3 services | **PASS** | `mock-exporters`, `prometheus-staging` (`/-/healthy`), `grafana-staging` (`/api/health`) |
 | No production IPs (`192.168.10.23`, `.6`, `.4`, `.5`, `.222`) | **PASS** | `staging/scripts/check_staging_safety.py` |
-| Zero credentials/tokens in staging configs or Git | **PASS** | Static inspection |
-| No unauthorized image pulls or container changes | **PASS** | `docker images` unchanged |
-| Read-only mounts for Prometheus/Grafana configs | **PASS** | `:ro` in `staging/docker-compose.yml` |
+| Zero image pulls / zero containers started | **PASS** | Local `docker images` and `docker ps -a` unchanged |

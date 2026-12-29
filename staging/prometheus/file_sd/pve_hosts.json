@@ -6,7 +6,7 @@
       "host_id": "staging-pve-1"
     },
     "targets": [
-      "127.0.0.1:19221"
+      "mock-exporters:19221"
     ]
   }
 ]

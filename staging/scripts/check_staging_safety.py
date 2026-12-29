@@ -18,10 +18,13 @@ def scan_staging_dir(staging_dir: Path | str) -> list[str]:
     """Return violations if any staging file contains a forbidden production IP."""
     base = Path(staging_dir)
     violations: list[str] = []
-    scan_exts = {".yml", ".yaml", ".json", ".toml", ".env"}
+    scan_exts = {".yml", ".yaml", ".json", ".toml", ".env", ".py"}
+    self_path = Path(__file__).resolve()
 
     for path in sorted(base.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in scan_exts:
+            continue
+        if path.resolve() == self_path or "tests" in path.parts:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         for ip in FORBIDDEN_PRODUCTION_IPS:

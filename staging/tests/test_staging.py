@@ -51,7 +51,10 @@ class TestLocalStaging(unittest.TestCase):
             validate_file_sd_payload(data, fp.name)
             for group in data:
                 for t in group["targets"]:
-                    self.assertTrue(t.startswith("127.0.0.1:"), f"Non-localhost staging target {t}")
+                    self.assertTrue(
+                        t.startswith("mock-exporters:") or t.startswith("127.0.0.1:"),
+                        f"Non-isolated staging target {t}",
+                    )
 
         for rp in sorted((REPO_ROOT / "staging" / "prometheus" / "alerts").glob("*.yml")):
             doc = yaml.safe_load(rp.read_text(encoding="utf-8"))
@@ -131,6 +134,29 @@ class TestLocalStaging(unittest.TestCase):
         ds_uid = ds_yaml["datasources"][0]["uid"]
         dashboards = generate_dashboards(datasource_uid=ds_uid)
         self.assertEqual(len(dashboards), 4)
+
+    def test_docker_compose_preflight_security_and_mounts(self):
+        compose_path = REPO_ROOT / "staging" / "docker-compose.yml"
+        compose = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+        services = compose["services"]
+
+        self.assertNotIn("ports", services["mock-exporters"])
+        self.assertNotIn("docker.sock", compose_path.read_text(encoding="utf-8"))
+
+        for name, svc in services.items():
+            img = svc["image"]
+            self.assertNotIn(":latest", img, f"{name} must not use floating :latest tag")
+            self.assertNotEqual(svc.get("network_mode"), "host", f"{name} must not use host network")
+            self.assertFalse(svc.get("privileged", False), f"{name} must not be privileged")
+            self.assertIn("no-new-privileges:true", svc.get("security_opt", []))
+            self.assertIn("healthcheck", svc, f"{name} missing healthcheck")
+            for p in svc.get("ports", []):
+                self.assertTrue(str(p).startswith("127.0.0.1:"), f"{name} port {p!r} must bind to 127.0.0.1")
+            for vol in svc.get("volumes", []):
+                src = str(vol).split(":", 1)[0]
+                if src.startswith("./") or src.startswith("../"):
+                    resolved = (compose_path.parent / src).resolve()
+                    self.assertTrue(resolved.exists(), f"{name} bind mount missing: {resolved}")
 
 
 if __name__ == "__main__":

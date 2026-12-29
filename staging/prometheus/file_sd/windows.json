@@ -10,7 +10,7 @@
       "vm_name": "staging-win-01"
     },
     "targets": [
-      "127.0.0.1:19182"
+      "mock-exporters:19182"
     ]
   }
 ]
