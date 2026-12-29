@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 import yaml
 
 from proxmox_mon.alert_rules import validate_rules_document, write_all_alert_rules
+from proxmox_mon.artifact_integrity import ArtifactIntegrityError, verify_artifact_sha256
 from proxmox_mon.dashboard_generator import generate_dashboards, write_dashboards
 from proxmox_mon.dashboard_models import DashboardValidationError, validate_dashboard_json
 from proxmox_mon.dashboard_registry import load_registry
@@ -230,6 +231,15 @@ class TestEndToEndIntegration(unittest.TestCase):
             rb_plan = build_rollback_plan(load_exporter_registry(exp_reg)["vm-101"])
             self.assertTrue(rb_plan.valid)
             self.assertEqual(rb_plan.to_version, "1.9.0")
+
+            # 10. Artifact SHA-256 verification
+            import hashlib
+            artifact = root / "node_exporter.tar.gz"
+            artifact.write_bytes(b"mock-release-archive")
+            digest = hashlib.sha256(b"mock-release-archive").hexdigest()
+            self.assertTrue(verify_artifact_sha256(artifact, digest).verified)
+            with self.assertRaises(ArtifactIntegrityError):
+                verify_artifact_sha256(artifact, "0" * 64)
 
 
 if __name__ == "__main__":

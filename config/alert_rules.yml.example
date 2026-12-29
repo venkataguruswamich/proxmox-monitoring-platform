@@ -7,7 +7,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Proxmox host {{ $labels.pve_host_id }} ({{ $labels.instance }}) unreachable"
+          summary: "Proxmox host {{ $labels.host_id }} ({{ $labels.instance }}) unreachable"
           description: "PVE Exporter scrape has failed for more than 2 minutes."
 
       - alert: ProxmoxHostHighCPU
@@ -16,7 +16,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High CPU on Proxmox host {{ $labels.pve_host_id }}"
+          summary: "High CPU on Proxmox host {{ $labels.host_id }}"
           description: "Host CPU usage has been above 90% for 10 minutes."
 
       - alert: ProxmoxHostHighMemory
@@ -25,13 +25,13 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High RAM on Proxmox host {{ $labels.pve_host_id }}"
+          summary: "High RAM on Proxmox host {{ $labels.host_id }}"
           description: "Host memory usage has been above 90% for 10 minutes."
 
   - name: proxmox_guest_alerts
     rules:
       - alert: GuestExporterDown
-        expr: up{job=~"proxmox-guests-(linux|windows)"} == 0
+        expr: up{job=~"proxmox-(linux|windows)"} == 0
         for: 5m
         labels:
           severity: warning
@@ -40,7 +40,7 @@ groups:
           description: "Verify whether the VM is intentionally stopped before escalating."
 
       - alert: GuestExporterStaleMetrics
-        expr: (time() - timestamp(up{job=~"proxmox-guests-(linux|windows)"})) > 300
+        expr: (time() - timestamp(up{job=~"proxmox-(linux|windows)"})) > 300
         for: 2m
         labels:
           severity: warning

@@ -38,6 +38,10 @@ Use a dedicated Grafana Service Account token stored only in `GRAFANA_API_TOKEN`
 # Generate and preview locally (no network calls)
 PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run sync-dashboards --output-dir grafana
 
+# Generate with optional per-QEMU VM dashboards from a local inventory report fixture
+PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run sync-dashboards \
+  --include-individual-vms --inventory-json reports/inventory.json --output-dir grafana
+
 # Validate generated dashboard JSON files
 PYTHONPATH=src python3 -m proxmox_mon.cli validate-dashboards --dir grafana/dashboards --datasource-uid prometheus-main
 

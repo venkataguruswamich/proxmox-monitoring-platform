@@ -7,7 +7,7 @@ Every item below marked **To Verify** must be confirmed directly on production i
 - [ ] **To Verify:** Dedicated read-only monitoring user & separate API token (`PVEAuditor` or minimal RO role) on each standalone host.
 - [ ] **To Verify:** TLS certificate chain / internal CA bundle path for each host (avoid `tls_verify: false` unless documented).
 - [ ] **To Verify:** QEMU Guest Agent installed/running where automatic IP discovery is expected (otherwise configure `static_ip` overrides).
-- [ ] **To Verify:** Existing `/opt/monitoring/automation/proxmox_monitor.py` inspected for reusable logic.
+- [ ] **To Verify:** Existing `/opt/monitoring/automation/proxmox_monitor.py` inspected for reusable logic (no local copy available; operator must supply a reviewed copy — never fetched from production automatically).
 
 ## Prometheus (`EXFSERGRAFANL1` / `192.168.10.23`)
 - [ ] **To Verify:** Existing Prometheus version (`3.13.7` expected) and `prometheus.yml` layout.

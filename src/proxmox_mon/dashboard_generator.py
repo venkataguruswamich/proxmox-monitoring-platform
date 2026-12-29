@@ -117,14 +117,14 @@ def build_infrastructure_overview(ds_uid: str = DEFAULT_DATASOURCE_UID) -> Gener
         {"color": "red", "value": 90},
     ]
     panels = [
-        _panel(1, "Total Proxmox Nodes", "stat", 'count(pve_up{id=~"node/.*",pve_host_id=~"$host_id"})', ds_uid, {"x": 0, "y": 0, "w": 4, "h": 4}, description="Standalone Proxmox VE nodes discovered via pve-exporter."),
+        _panel(1, "Total Proxmox Nodes", "stat", 'count(pve_up{id=~"node/.*",host_id=~"$host_id"})', ds_uid, {"x": 0, "y": 0, "w": 4, "h": 4}, description="Standalone Proxmox VE nodes discovered via pve-exporter. Requires canonical host_id label validation."),
         _panel(2, "Proxmox Node Availability", "stat", 'avg(up{job="proxmox-pve",host_id=~"$host_id"}) * 100', ds_uid, {"x": 4, "y": 0, "w": 5, "h": 4}, unit="percent", description="Percentage of standalone Proxmox targets currently UP."),
-        _panel(3, "Total QEMU VMs", "stat", 'count(pve_up{id=~"qemu/.*",pve_host_id=~"$host_id"})', ds_uid, {"x": 9, "y": 0, "w": 4, "h": 4}, description="Total QEMU virtual machines across selected hosts."),
-        _panel(4, "Total LXC Containers", "stat", 'count(pve_up{id=~"lxc/.*",pve_host_id=~"$host_id"})', ds_uid, {"x": 13, "y": 0, "w": 4, "h": 4}, description="Total LXC containers (summary only; no individual LXC dashboards)."),
-        _panel(5, "Running vs Stopped VMs", "bargauge", 'sum by (id) (pve_up{id=~"qemu/.*",pve_host_id=~"$host_id"})', ds_uid, {"x": 17, "y": 0, "w": 7, "h": 4}, description="1 = running, 0 = stopped (requires pve_up metric validation)."),
-        _panel(6, "Node CPU Utilization", "timeseries", 'pve_cpu_usage_ratio{id=~"node/.*",pve_host_id=~"$host_id"} * 100', ds_uid, {"x": 0, "y": 4, "w": 12, "h": 8}, unit="percent", legend="{{pve_host_id}}", thresholds=pct_thresholds),
-        _panel(7, "Node Memory Utilization", "timeseries", '(pve_memory_usage_bytes{id=~"node/.*",pve_host_id=~"$host_id"} / pve_memory_size_bytes{id=~"node/.*",pve_host_id=~"$host_id"}) * 100', ds_uid, {"x": 12, "y": 4, "w": 12, "h": 8}, unit="percent", legend="{{pve_host_id}}", thresholds=pct_thresholds),
-        _panel(8, "Storage Utilization", "timeseries", '(pve_disk_usage_bytes{id=~"storage/.*",pve_host_id=~"$host_id"} / pve_disk_size_bytes{id=~"storage/.*",pve_host_id=~"$host_id"}) * 100', ds_uid, {"x": 0, "y": 12, "w": 12, "h": 8}, unit="percent", legend="{{pve_host_id}} {{id}}", description="Requires metric validation against deployed pve-exporter. Do not interpret LXC pve_disk_usage_bytes as guest FS usage."),
+        _panel(3, "Total QEMU VMs", "stat", 'count(pve_up{id=~"qemu/.*",host_id=~"$host_id"})', ds_uid, {"x": 9, "y": 0, "w": 4, "h": 4}, description="Total QEMU virtual machines across selected hosts."),
+        _panel(4, "Total LXC Containers", "stat", 'count(pve_up{id=~"lxc/.*",host_id=~"$host_id"})', ds_uid, {"x": 13, "y": 0, "w": 4, "h": 4}, description="Total LXC containers (summary only; no individual LXC dashboards)."),
+        _panel(5, "Running vs Stopped VMs", "bargauge", 'sum by (id) (pve_up{id=~"qemu/.*",host_id=~"$host_id"})', ds_uid, {"x": 17, "y": 0, "w": 7, "h": 4}, description="1 = running, 0 = stopped (requires pve_up metric validation)."),
+        _panel(6, "Node CPU Utilization", "timeseries", 'pve_cpu_usage_ratio{id=~"node/.*",host_id=~"$host_id"} * 100', ds_uid, {"x": 0, "y": 4, "w": 12, "h": 8}, unit="percent", legend="{{host_id}}", thresholds=pct_thresholds),
+        _panel(7, "Node Memory Utilization", "timeseries", '(pve_memory_usage_bytes{id=~"node/.*",host_id=~"$host_id"} / pve_memory_size_bytes{id=~"node/.*",host_id=~"$host_id"}) * 100', ds_uid, {"x": 12, "y": 4, "w": 12, "h": 8}, unit="percent", legend="{{host_id}}", thresholds=pct_thresholds),
+        _panel(8, "Storage Utilization", "timeseries", '(pve_disk_usage_bytes{id=~"storage/.*",host_id=~"$host_id"} / pve_disk_size_bytes{id=~"storage/.*",host_id=~"$host_id"}) * 100', ds_uid, {"x": 0, "y": 12, "w": 12, "h": 8}, unit="percent", legend="{{host_id}} {{id}}", description="Requires metric validation against deployed pve-exporter. Do not interpret LXC pve_disk_usage_bytes as guest FS usage."),
         _panel(9, "Guest Monitoring Availability", "stat", 'avg(up{job=~"proxmox-(linux|windows)",host_id=~"$host_id",environment=~"$environment"}) * 100', ds_uid, {"x": 12, "y": 12, "w": 6, "h": 8}, unit="percent"),
         _panel(10, "Overall Monitoring Health", "stat", 'avg(up{job=~"proxmox-(pve|nodes|linux|windows)"}) * 100', ds_uid, {"x": 18, "y": 12, "w": 6, "h": 8}, unit="percent"),
     ]
@@ -285,9 +285,9 @@ def build_individual_vm_dashboard(
     )
     panels = [
         # Hypervisor layer
-        _panel(1, "Hypervisor: VM Status", "stat", f'pve_up{{pve_host_id="{guest.pve_host_id}",id="qemu/{guest.vmid}"}}', ds_uid, {"x": 0, "y": 0, "w": 6, "h": 4}, description="Proxmox VE reported status (1=running, 0=stopped)."),
-        _panel(2, "Hypervisor: Memory Used", "timeseries", f'pve_memory_usage_bytes{{pve_host_id="{guest.pve_host_id}",id="qemu/{guest.vmid}"}}', ds_uid, {"x": 6, "y": 0, "w": 9, "h": 6}, unit="bytes"),
-        _panel(3, "Hypervisor: Virtual Disk Capacity", "stat", f'pve_disk_size_bytes{{pve_host_id="{guest.pve_host_id}",id="qemu/{guest.vmid}"}}', ds_uid, {"x": 15, "y": 0, "w": 9, "h": 6}, unit="bytes"),
+        _panel(1, "Hypervisor: VM Status", "stat", f'pve_up{{host_id="{guest.pve_host_id}",id="qemu/{guest.vmid}"}}', ds_uid, {"x": 0, "y": 0, "w": 6, "h": 4}, description="Proxmox VE reported status (1=running, 0=stopped)."),
+        _panel(2, "Hypervisor: Memory Used", "timeseries", f'pve_memory_usage_bytes{{host_id="{guest.pve_host_id}",id="qemu/{guest.vmid}"}}', ds_uid, {"x": 6, "y": 0, "w": 9, "h": 6}, unit="bytes"),
+        _panel(3, "Hypervisor: Virtual Disk Capacity", "stat", f'pve_disk_size_bytes{{host_id="{guest.pve_host_id}",id="qemu/{guest.vmid}"}}', ds_uid, {"x": 15, "y": 0, "w": 9, "h": 6}, unit="bytes"),
         # Guest OS layer
         _panel(4, "Guest OS: Exporter Availability", "stat", f"up{{{sel}}}", ds_uid, {"x": 0, "y": 4, "w": 6, "h": 4}, description=status_note),
         _panel(5, "Guest OS: CPU Utilization", "timeseries", guest_cpu_expr, ds_uid, {"x": 0, "y": 8, "w": 12, "h": 8}, unit="percent", description=status_note),

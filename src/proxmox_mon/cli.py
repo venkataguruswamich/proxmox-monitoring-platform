@@ -25,10 +25,11 @@ from .exporter_profiles import load_exporter_profiles
 from .exporter_registry import ExporterRegistryError, load_exporter_registry
 from .exporter_rollback import build_rollback_plan
 from .exporter_validator import validate_exporter_plan_dict
-from .fs_utils import atomic_write_text, create_backup, list_backups, rollback_file
+from .fs_utils import atomic_write_text, create_backup, ensure_not_symlink, list_backups, rollback_file
 from .grafana_client import GrafanaAPIError, GrafanaClient
 from .host_registry import add_proxmox_host, remove_proxmox_host
 from .logging_utils import configure_logging
+from .models import DiscoveredGuest
 from .profile_manager import load_profile_config
 from .proxmox_client import (
     DEFAULT_MAX_RETRIES,
@@ -172,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     sd_p.add_argument("--datasource-uid", default=DEFAULT_DATASOURCE_UID, help="Existing Prometheus datasource UID")
     sd_p.add_argument("--backup-dir", default="backups", help="Backup destination directory")
     sd_p.add_argument("--include-individual-vms", action="store_true", help="Generate individual QEMU VM dashboards")
+    sd_p.add_argument("--inventory-json", help="Local JSON inventory report fixture used when --include-individual-vms is set")
     sd_p.add_argument("--max-individual-vms", type=int, default=100, help="Cap for individual VM dashboards")
     sd_p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
 
@@ -517,6 +519,42 @@ def _cmd_list_managed_dashboards(args: argparse.Namespace, logger) -> int:
     return 0
 
 
+def _load_guests_from_inventory_json(path_str: str) -> list[DiscoveredGuest]:
+    """Load discovered guests safely from a local JSON inventory report file."""
+    fp = ensure_not_symlink(path_str)
+    if not fp.is_file():
+        raise ValueError(f"Inventory JSON file not found: {fp}")
+    raw = json.loads(fp.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or not isinstance(raw.get("hosts"), list):
+        raise ValueError(f"Invalid inventory JSON schema in {fp}: missing 'hosts' list")
+
+    guests: list[DiscoveredGuest] = []
+    for host in raw["hosts"]:
+        if not isinstance(host, dict):
+            continue
+        for g in host.get("guests", []) if isinstance(host.get("guests"), list) else []:
+            if not isinstance(g, dict):
+                continue
+            pve_host_id = str(g.get("pve_host_id") or host.get("pve_host_id") or "").strip()
+            vmid = g.get("vmid")
+            if not pve_host_id or isinstance(vmid, bool) or not isinstance(vmid, int) or vmid <= 0:
+                continue
+            guests.append(
+                DiscoveredGuest(
+                    pve_host_id=pve_host_id,
+                    pve_host=str(g.get("pve_host") or host.get("address") or "").strip(),
+                    node_name=str(g.get("node_name") or "").strip(),
+                    vmid=vmid,
+                    name=str(g.get("name") or f"vm-{vmid}").strip(),
+                    guest_type=str(g.get("guest_type") or "qemu").strip().lower(),  # type: ignore[arg-type]
+                    status=str(g.get("status") or "unknown").strip().lower(),  # type: ignore[arg-type]
+                    os_family=str(g.get("os_family") or "other").strip().lower(),  # type: ignore[arg-type]
+                    dashboard_uid=g.get("dashboard_uid"),
+                )
+            )
+    return guests
+
+
 def _cmd_sync_dashboards(args: argparse.Namespace, logger, redactor) -> int:
     if args.timeout <= 0:
         logger.error("Invalid --timeout %s: must be > 0", args.timeout)
@@ -525,9 +563,21 @@ def _cmd_sync_dashboards(args: argparse.Namespace, logger, redactor) -> int:
         logger.error("Invalid --max-individual-vms %s: must be >= 0", args.max_individual_vms)
         return 2
 
+    guests: list[DiscoveredGuest] = []
+    if args.include_individual_vms:
+        if not args.inventory_json:
+            logger.error("--include-individual-vms requires --inventory-json <local_report.json>")
+            return 2
+        try:
+            guests = _load_guests_from_inventory_json(args.inventory_json)
+        except (ValueError, OSError) as exc:
+            logger.error("Failed to load inventory JSON: %s", exc)
+            return 2
+
     dashboards = generate_dashboards(
         datasource_uid=args.datasource_uid,
-        include_individual_vms=False,
+        guests=guests,
+        include_individual_vms=bool(args.include_individual_vms),
         max_individual_vms=args.max_individual_vms,
     )
 

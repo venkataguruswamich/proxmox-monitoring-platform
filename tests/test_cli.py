@@ -240,6 +240,53 @@ class TestCli(unittest.TestCase):
             self.assertEqual(rc_list, 0)
             self.assertEqual(json.loads(buf3.getvalue())["count"], 0)
 
+            # --include-individual-vms without --inventory-json returns exit code 2
+            rc_missing = main(["--dry-run", "sync-dashboards", "--include-individual-vms"])
+            self.assertEqual(rc_missing, 2)
+
+            # --include-individual-vms with local inventory JSON fixture
+            inv_path = Path(tmp) / "inventory.json"
+            inv_path.write_text(
+                json.dumps(
+                    {
+                        "hosts": [
+                            {
+                                "pve_host_id": "exfservps1",
+                                "address": "192.0.2.1",
+                                "guests": [
+                                    {"vmid": 101, "name": "vm-orig", "guest_type": "qemu", "status": "running", "os_family": "linux"},
+                                    {"vmid": 201, "name": "ct-ignored", "guest_type": "lxc", "status": "running", "os_family": "linux"},
+                                    {"vmid": 0, "name": "bad-vmid", "guest_type": "qemu", "status": "running", "os_family": "linux"},
+                                ],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            buf4 = io.StringIO()
+            with redirect_stdout(buf4):
+                rc_ind = main([
+                    "--dry-run", "sync-dashboards",
+                    "--include-individual-vms",
+                    "--inventory-json", str(inv_path),
+                ])
+            self.assertEqual(rc_ind, 0)
+            parsed4 = json.loads(buf4.getvalue())
+            # 4 fleet + 1 valid QEMU VM (LXC and vmid=0 excluded)
+            self.assertEqual(len(parsed4["dashboards"]), 5)
+            uid_first = [d["uid"] for d in parsed4["dashboards"] if d["type"] == "individual_vm"][0]
+
+            # Rename VM: UID must remain identical
+            inv_data = json.loads(inv_path.read_text(encoding="utf-8"))
+            inv_data["hosts"][0]["guests"][0]["name"] = "vm-renamed"
+            inv_path.write_text(json.dumps(inv_data), encoding="utf-8")
+            buf5 = io.StringIO()
+            with redirect_stdout(buf5):
+                main(["--dry-run", "sync-dashboards", "--include-individual-vms", "--inventory-json", str(inv_path)])
+            uid_second = [d["uid"] for d in json.loads(buf5.getvalue())["dashboards"] if d["type"] == "individual_vm"][0]
+            self.assertEqual(uid_first, uid_second)
+
     def test_exporter_cli_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan_path = Path(tmp) / "plan.json"

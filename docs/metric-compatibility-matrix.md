@@ -33,6 +33,6 @@
 | Windows | `windows_net_bytes_sent_total` | `windows_exporter` | `0.29.x` | Windows VMs | **NOT VERIFIED** |
 | Windows | `windows_system_system_up_time` | `windows_exporter` | `0.29.x` | Windows VMs | **NOT VERIFIED** |
 
-## Label Alignment Note
-- `target_generator.py` emits `host_id` on `proxmox-nodes`, `proxmox-linux`, and `proxmox-windows`.
-- `dashboard_generator.py` uses `pve_host_id` on `pve_*` expressions and `host_id` on `up{job="proxmox-pve"}` — align with actual `pve-exporter` relabel rules during Stage 0/1.
+## Label Alignment Note (Resolved in Milestone 6.1)
+- Canonical host label across `target_generator.py`, `config/alert_rules.yml.example`, `prometheus/rules/*.yml`, and `dashboard_generator.py` is **`host_id`**.
+- Live `pve-exporter` relabeling on production must ensure `host_id` is attached consistently (still **NOT VERIFIED** against live `EXFSERVPS1`).
