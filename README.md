@@ -11,6 +11,7 @@ Production-oriented, reusable monitoring platform for **three independent (stand
 - **Milestone 2.1 (Complete):** Security hardening (`allow_redirects=False`, endpoint/node path validation, RFC-1123 & strict port validation, `fcntl.flock` registry locking, `0700` backup dirs, `0600` sensitive files, symlink rejection, traceback & short-secret redaction, CSV formula-injection defense, CLI arg validation) and local Git baseline.
 - **Milestone 3 (Complete):** Prometheus `file_sd` target generation & safe synchronization (`sync-targets`), multi-module exporter profiles (`linux`, `windows`, `proxmox_node`) with per-host/guest overrides, read-only QEMU Guest Agent IP discovery (`GET .../agent/network-get-interfaces`), IPv4/IPv6 formatting, duplicate detection, configurable Linux/Windows/Proxmox alert rules, and Prometheus integration guide. **Exporters are NOT installed by Milestone 3.**
 - **Milestone 4 (Complete):** Grafana dashboard automation (`grafana_client.py`, `dashboard_models.py`, `dashboard_generator.py`, `dashboard_registry.py`, `dashboard_sync.py`), 4 fleet/overview dashboards + optional UID-stable per-QEMU VM dashboards (never LXCs), provisioning examples, `sync-dashboards`, `validate-dashboards`, and `list-managed-dashboards`. **Validated with mocked Grafana APIs only; NOT deployed to production.**
+- **Milestone 5 (Complete):** Exporter installation planning, validation, rollback planning, lock-safe registry, and strictly mocked local executor (`exporter_*.py`), `plan-exporter-install`, `validate-exporter-plan`, `list-managed-exporters`, and `rollback-exporter`. **Does NOT install exporters on real hosts or execute remote commands.**
 
 ## Architecture Overview
 
@@ -96,6 +97,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 ## Documentation
 
+- [Exporter Installation Guide](docs/exporter-installation.md)
 - [Grafana Integration Guide](docs/grafana-integration.md)
 - [Prometheus Integration Guide](docs/prometheus-integration.md)
 - [Architecture](docs/architecture.md)

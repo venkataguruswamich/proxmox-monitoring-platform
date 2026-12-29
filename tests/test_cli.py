@@ -240,6 +240,49 @@ class TestCli(unittest.TestCase):
             self.assertEqual(rc_list, 0)
             self.assertEqual(json.loads(buf3.getvalue())["count"], 0)
 
+    def test_exporter_cli_commands(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan_path = Path(tmp) / "plan.json"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc_plan = main([
+                    "plan-exporter-install",
+                    "--target-id", "vm-101",
+                    "--os", "linux",
+                    "--arch", "amd64",
+                    "--profile", "linux_node_exporter",
+                    "--profiles-file", str(REPO_ROOT / "config" / "exporters.example.yaml"),
+                    "--output", str(plan_path),
+                ])
+            self.assertEqual(rc_plan, 0)
+            self.assertEqual(json.loads(buf.getvalue())["status"], "install")
+
+            rc_val = main(["validate-exporter-plan", "--plan", str(plan_path)])
+            self.assertEqual(rc_val, 0)
+
+            # Non-TTY simulate-apply without --yes aborts
+            with patch("sys.stdin.isatty", return_value=False):
+                rc_abort = main([
+                    "plan-exporter-install",
+                    "--target-id", "vm-101",
+                    "--os", "linux",
+                    "--arch", "amd64",
+                    "--profile", "linux_node_exporter",
+                    "--simulate-apply",
+                ])
+            self.assertEqual(rc_abort, 1)
+
+            # list-managed-exporters on empty registry
+            buf2 = io.StringIO()
+            with redirect_stdout(buf2):
+                rc_list = main(["list-managed-exporters", "--registry", str(Path(tmp) / "exp_reg.json")])
+            self.assertEqual(rc_list, 0)
+            self.assertEqual(json.loads(buf2.getvalue())["count"], 0)
+
+            # rollback-exporter missing target fails cleanly
+            rc_rb = main(["rollback-exporter", "--target-id", "vm-101", "--registry", str(Path(tmp) / "exp_reg.json")])
+            self.assertEqual(rc_rb, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

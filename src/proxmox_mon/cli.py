@@ -18,7 +18,14 @@ from .dashboard_generator import (
 from .dashboard_models import DashboardValidationError, validate_dashboard_json
 from .dashboard_registry import DashboardRegistryError, load_registry
 from .dashboard_sync import sync_dashboards
-from .fs_utils import create_backup, list_backups, rollback_file
+from .exporter_executor import ExporterExecutionError, MockExporterExecutor
+from .exporter_models import ExporterTargetSpec
+from .exporter_planner import plan_exporter_installation
+from .exporter_profiles import load_exporter_profiles
+from .exporter_registry import ExporterRegistryError, load_exporter_registry
+from .exporter_rollback import build_rollback_plan
+from .exporter_validator import validate_exporter_plan_dict
+from .fs_utils import atomic_write_text, create_backup, list_backups, rollback_file
 from .grafana_client import GrafanaAPIError, GrafanaClient
 from .host_registry import add_proxmox_host, remove_proxmox_host
 from .logging_utils import configure_logging
@@ -178,6 +185,40 @@ def build_parser() -> argparse.ArgumentParser:
         "list-managed-dashboards", help="List dashboards tracked in the ownership registry"
     )
     lm_p.add_argument("--registry", default="grafana/registry.json", help="Managed dashboard ownership registry path")
+
+    pei_p = sub.add_parser(
+        "plan-exporter-install", help="Generate a deterministic exporter installation plan (dry-run by default)"
+    )
+    pei_p.add_argument("--target-id", required=True, help="Target identifier (e.g. vm-101)")
+    pei_p.add_argument("--os", dest="os_family", required=True, choices=["linux", "windows", "proxmox"])
+    pei_p.add_argument("--arch", required=True, help="Target architecture (e.g. amd64, arm64)")
+    pei_p.add_argument("--profile", required=True, help="Exporter profile name")
+    pei_p.add_argument("--profiles-file", help="Optional exporter profiles YAML file")
+    pei_p.add_argument("--installed-version", help="Currently installed version (if any)")
+    pei_p.add_argument("--has-custom-config", action="store_true", help="Flag existing custom configuration")
+    pei_p.add_argument("--unmanaged", action="store_true", help="Flag existing unmanaged installation")
+    pei_p.add_argument("--listen-address", help="Override listen address")
+    pei_p.add_argument("--port", type=int, help="Override listen port")
+    pei_p.add_argument("--format", choices=["json", "text"], default="json")
+    pei_p.add_argument("--output", help="Optional path to save generated plan JSON")
+    pei_p.add_argument("--simulate-apply", action="store_true", help="Run MockExporterExecutor simulation (requires --yes or TTY approval)")
+
+    vep_p = sub.add_parser(
+        "validate-exporter-plan", help="Validate an exported installation plan JSON file"
+    )
+    vep_p.add_argument("--plan", required=True, help="Path to plan JSON file")
+
+    lme_p = sub.add_parser(
+        "list-managed-exporters", help="List managed exporters tracked in the ownership registry"
+    )
+    lme_p.add_argument("--registry", default="exporters/registry.json", help="Managed exporter registry path")
+
+    rbe_p = sub.add_parser(
+        "rollback-exporter", help="Generate a rollback plan for a managed exporter (plan-only)"
+    )
+    rbe_p.add_argument("--target-id", required=True, help="Managed exporter target identifier")
+    rbe_p.add_argument("--registry", default="exporters/registry.json", help="Managed exporter registry path")
+    rbe_p.add_argument("--to-version", help="Target version to roll back to")
 
     sub.add_parser("health-check", help="Validate configuration, targets, and exporter health")
 
@@ -555,6 +596,118 @@ def _cmd_sync_dashboards(args: argparse.Namespace, logger, redactor) -> int:
     return 0
 
 
+def _cmd_plan_exporter_install(args: argparse.Namespace, logger) -> int:
+    try:
+        profiles = load_exporter_profiles(args.profiles_file)
+    except ConfigError as exc:
+        logger.error("Exporter profiles error: %s", exc)
+        return 2
+    profile = profiles.get(args.profile.strip().lower())
+    if profile is None:
+        logger.error("Unknown exporter profile: %r", args.profile)
+        return 2
+
+    target = ExporterTargetSpec(
+        target_id=args.target_id,
+        os_family=args.os_family,
+        architecture=args.arch,
+        profile_name=profile.name,
+        installed_version=args.installed_version,
+        has_custom_config=args.has_custom_config,
+        is_managed=not args.unmanaged,
+        listen_address_override=args.listen_address,
+        port_override=args.port,
+    )
+    plan = plan_exporter_installation(target, profile)
+    payload: dict[str, object] = plan.to_dict()
+
+    if args.simulate_apply and not args.dry_run:
+        if not _confirm(
+            f"Run MOCKED simulation for {plan.target_id} ({plan.exporter} v{plan.desired_version}, status={plan.status})?",
+            auto_yes=args.yes,
+        ):
+            logger.warning("Aborted simulated exporter apply: confirmation not granted.")
+            return 1
+        executor = MockExporterExecutor()
+        try:
+            sim_result = executor.execute(plan, dry_run=False, approved=True)
+        except ExporterExecutionError as exc:
+            logger.error("Mock execution error: %s", exc)
+            return 2
+        payload["mock_execution"] = {
+            "simulated": sim_result.simulated,
+            "success": sim_result.success,
+            "action_taken": sim_result.action_taken,
+            "message": sim_result.message,
+            "resulting_version": sim_result.resulting_version,
+        }
+
+    rendered = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    if args.output:
+        atomic_write_text(args.output, rendered, mode=0o600)
+        logger.info("Wrote exporter installation plan to %s", args.output)
+
+    if args.format == "json":
+        print(rendered, end="")
+    else:
+        print(
+            f"Target: {plan.target_id} | OS: {plan.os_family}/{plan.architecture} | "
+            f"Exporter: {plan.exporter} {plan.current_version or 'none'} -> {plan.desired_version} | "
+            f"Status: {plan.status}"
+        )
+    return 0
+
+
+def _cmd_validate_exporter_plan(args: argparse.Namespace, logger) -> int:
+    plan_path = Path(args.plan)
+    if not plan_path.is_file():
+        logger.error("Plan file not found: %s", plan_path)
+        return 2
+    try:
+        doc = json.loads(plan_path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        logger.error("Invalid JSON in plan file %s: %s", plan_path, exc)
+        return 2
+    errors = validate_exporter_plan_dict(doc)
+    if errors:
+        for err in errors:
+            logger.error("Plan validation error: %s", err)
+        return 2
+    logger.info("Exporter plan %s is valid.", plan_path)
+    print(json.dumps({"valid": True, "plan": str(plan_path)}, indent=2))
+    return 0
+
+
+def _cmd_list_managed_exporters(args: argparse.Namespace, logger) -> int:
+    try:
+        records = load_exporter_registry(args.registry)
+    except (ExporterRegistryError, ValueError) as exc:
+        logger.error("Failed to read exporter registry: %s", exc)
+        return 2
+    payload = {
+        "registry": args.registry,
+        "count": len(records),
+        "exporters": [records[tid].to_dict() for tid in sorted(records.keys())],
+    }
+    print(json.dumps(payload, indent=2))
+    return 0
+
+
+def _cmd_rollback_exporter(args: argparse.Namespace, logger) -> int:
+    try:
+        records = load_exporter_registry(args.registry)
+    except (ExporterRegistryError, ValueError) as exc:
+        logger.error("Failed to read exporter registry: %s", exc)
+        return 2
+    rec = records.get(args.target_id)
+    if rec is None:
+        logger.error("Managed exporter target not found: %r", args.target_id)
+        return 2
+    rb_plan = build_rollback_plan(rec, to_version=args.to_version)
+    print(json.dumps(rb_plan.to_dict(), indent=2, sort_keys=True))
+    return 0 if rb_plan.valid else 1
+
+
 def _cmd_health_check(args: argparse.Namespace, logger) -> int:
     try:
         cfg = load_config(args.config, require_secrets=False)
@@ -642,6 +795,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_validate_dashboards(args, logger)
     if cmd == "list-managed-dashboards":
         return _cmd_list_managed_dashboards(args, logger)
+    if cmd == "plan-exporter-install":
+        return _cmd_plan_exporter_install(args, logger)
+    if cmd == "validate-exporter-plan":
+        return _cmd_validate_exporter_plan(args, logger)
+    if cmd == "list-managed-exporters":
+        return _cmd_list_managed_exporters(args, logger)
+    if cmd == "rollback-exporter":
+        return _cmd_rollback_exporter(args, logger)
     if cmd == "health-check":
         return _cmd_health_check(args, logger)
     if cmd == "backup":

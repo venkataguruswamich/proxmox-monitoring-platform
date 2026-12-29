@@ -1,0 +1,64 @@
+# Example pinned exporter installation profiles (Milestone 5).
+# Contains NO credentials, tokens, or real production host IPs.
+# Milestone 5 generates plans and supports mocked execution only.
+
+exporter_profiles:
+  linux_node_exporter:
+    exporter: node_exporter
+    os_family: linux
+    pinned_version: "1.10.2"
+    supported_archs:
+      - amd64
+      - arm64
+    install_dir: /opt/monitoring/exporters/node_exporter
+    service_name: node_exporter.service
+    service_user: node_exporter
+    listen_address: "127.0.0.1"
+    port: 9100
+    collectors:
+      - cpu
+      - meminfo
+      - filesystem
+      - diskstats
+      - netdev
+      - loadavg
+      - uname
+    metrics_path: /metrics
+    notes: "Non-root systemd unit. Do not expose publicly; restrict firewall explicitly."
+
+  windows_exporter:
+    exporter: windows_exporter
+    os_family: windows
+    pinned_version: "0.29.2"
+    supported_archs:
+      - amd64
+    install_dir: 'C:\Program Files\windows_exporter'
+    service_name: windows_exporter
+    service_user: 'NT SERVICE\windows_exporter'
+    listen_address: "127.0.0.1"
+    port: 9182
+    collectors:
+      - cpu
+      - memory
+      - logical_disk
+      - net
+      - os
+      - cs
+      - system
+    metrics_path: /metrics
+    notes: "Do not disable Windows Defender or Firewall. Explicit collector allowlist only."
+
+  proxmox_exporter_plan:
+    exporter: pve_exporter
+    os_family: proxmox
+    pinned_version: "3.4.3"
+    supported_archs:
+      - amd64
+    install_dir: /opt/monitoring/pve-exporter
+    service_name: pve-exporter
+    service_user: pve_exporter
+    listen_address: "127.0.0.1"
+    port: 9221
+    collectors: []
+    metrics_path: /pve
+    notes: "Planning-only profile: Proxmox API metrics are distinct from Node Exporter and guest OS metrics."
