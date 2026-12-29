@@ -12,6 +12,7 @@ Production-oriented, reusable monitoring platform for **three independent (stand
 - **Milestone 3 (Complete):** Prometheus `file_sd` target generation & safe synchronization (`sync-targets`), multi-module exporter profiles (`linux`, `windows`, `proxmox_node`) with per-host/guest overrides, read-only QEMU Guest Agent IP discovery (`GET .../agent/network-get-interfaces`), IPv4/IPv6 formatting, duplicate detection, configurable Linux/Windows/Proxmox alert rules, and Prometheus integration guide. **Exporters are NOT installed by Milestone 3.**
 - **Milestone 4 (Complete):** Grafana dashboard automation (`grafana_client.py`, `dashboard_models.py`, `dashboard_generator.py`, `dashboard_registry.py`, `dashboard_sync.py`), 4 fleet/overview dashboards + optional UID-stable per-QEMU VM dashboards (never LXCs), provisioning examples, `sync-dashboards`, `validate-dashboards`, and `list-managed-dashboards`. **Validated with mocked Grafana APIs only; NOT deployed to production.**
 - **Milestone 5 (Complete):** Exporter installation planning, validation, rollback planning, lock-safe registry, and strictly mocked local executor (`exporter_*.py`), `plan-exporter-install`, `validate-exporter-plan`, `list-managed-exporters`, and `rollback-exporter`. **Does NOT install exporters on real hosts or execute remote commands.**
+- **Milestone 6 (Complete):** Pre-deployment audit, cross-module offline integration tests, metric compatibility matrix (all live metrics marked `NOT VERIFIED`), security & threat-model review, production prerequisites checklist, and Stage 0–4 staged rollout plan. **Audit & planning only; NOT deployed to production.**
 
 ## Architecture Overview
 
@@ -97,6 +98,11 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 ## Documentation
 
+- [Pre-Deployment Audit](docs/pre-deployment-audit.md)
+- [Staged Rollout Plan](docs/staged-rollout-plan.md)
+- [Production Prerequisites](docs/production-prerequisites.md)
+- [Metric Compatibility Matrix](docs/metric-compatibility-matrix.md)
+- [Security Review](docs/security-review.md)
 - [Exporter Installation Guide](docs/exporter-installation.md)
 - [Grafana Integration Guide](docs/grafana-integration.md)
 - [Prometheus Integration Guide](docs/prometheus-integration.md)
