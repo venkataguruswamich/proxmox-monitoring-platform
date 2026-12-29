@@ -2,14 +2,12 @@
 
 All staging configurations bind strictly to `127.0.0.1` on non-conflicting ports (`19090` Prometheus, `13000` Grafana). The `mock-exporters` service runs internally on `staging-net` with **zero published host/LAN ports**. No floating `:latest` tags are used.
 
-## Image Inventory (NONE Pulled Yet)
+## Image Inventory (Digest-Pinned; NO Containers Started Yet)
 
-| Image Repository | Version Tag | Arch | Registry | Digest | Required? | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| `prom/prometheus` | `v3.13.7` | `linux/amd64` | Docker Hub | **NOT VERIFIED** | **Yes** | Not present locally |
-| `grafana/grafana` | `13.4.0` | `linux/amd64` | Docker Hub | **NOT VERIFIED** | **Yes** | Not present locally |
-| `python` | `3.12-slim` | `linux/amd64` | Docker Hub | **NOT VERIFIED** | **Yes** (for `mock-exporters` container) | Not present locally |
-| `prom/node-exporter` | `v1.10.2` | `linux/amd64` | Docker Hub | **NOT VERIFIED** | Optional (excluded from Compose) | Not present locally |
+See [image-inventory.md](image-inventory.md) for verified image IDs and `RepoDigests`:
+- `prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9` (`v3.13.7`)
+- `grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2` (`13.4.0`)
+- `python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76` (`3.12-slim`)
 
 ## Post-Pull Digest Pinning Procedure (After Explicit Approval)
 1. Pull only the explicitly approved images.

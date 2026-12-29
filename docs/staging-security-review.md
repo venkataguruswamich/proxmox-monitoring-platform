@@ -4,8 +4,8 @@
 | --- | --- | --- |
 | Localhost-only bindings (`127.0.0.1:19090`, `127.0.0.1:13000`) | **PASS** | `staging/docker-compose.yml` + `test_docker_compose_preflight_security_and_mounts` |
 | Mock exporter has ZERO published host/LAN ports | **PASS** | `staging/docker-compose.yml` (`mock-exporters` on `staging-net` only) |
-| No floating `:latest` image tags | **PASS** | Pinned to `v3.13.7`, `13.4.0`, `3.12-slim` |
-| Immutable `@sha256:...` digests pinned | **NOT VERIFIED** | Pending explicitly approved image pull |
+| No floating `:latest` image tags | **PASS** | All 3 services digest-pinned (`@sha256:...`) |
+| Immutable `@sha256:...` digests pinned | **PASS** | Verified in `staging/image-inventory.md` and `staging/docker-compose.yml` |
 | No Docker socket mount, no host network, no privileged containers, `no-new-privileges:true` | **PASS** | Verified by `test_docker_compose_preflight_security_and_mounts` |
 | Health checks on all 3 services | **PASS** | `mock-exporters`, `prometheus-staging` (`/-/healthy`), `grafana-staging` (`/api/health`) |
 | No production IPs (`192.168.10.23`, `.6`, `.4`, `.5`, `.222`) | **PASS** | `staging/scripts/check_staging_safety.py` |
