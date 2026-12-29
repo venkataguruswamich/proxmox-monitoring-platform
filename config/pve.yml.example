@@ -1,0 +1,21 @@
+# Example multi-module configuration for prometheus-pve-exporter (:9221).
+# Each standalone Proxmox host gets its own isolated authentication module.
+# Real config is generated from environment variables and stored with chmod 0600.
+
+pve_exfservps1:
+  user: monitoring@pve
+  token_name: "${PVE_EXFSERVPS1_TOKEN_NAME}"
+  token_value: "${PVE_EXFSERVPS1_TOKEN_VALUE}"
+  verify_ssl: true
+
+pve_host2:
+  user: monitoring@pve
+  token_name: "${PVE_HOST2_TOKEN_NAME}"
+  token_value: "${PVE_HOST2_TOKEN_VALUE}"
+  verify_ssl: true
+
+pve_host3:
+  user: monitoring@pve
+  token_name: "${PVE_HOST3_TOKEN_NAME}"
+  token_value: "${PVE_HOST3_TOKEN_VALUE}"
+  verify_ssl: true

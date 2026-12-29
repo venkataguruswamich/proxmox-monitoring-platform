@@ -1,0 +1,50 @@
+# Reference snippet for Prometheus 3.13.7 on EXFSERGRAFANL1 (192.168.10.23).
+# Do NOT overwrite existing manual scrape jobs in production; merge carefully.
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/rules/alert_rules.yml
+
+scrape_configs:
+  # Existing manual targets remain untouched.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Multi-host standalone Proxmox VE via file_sd (each target specifies __param_module)
+  - job_name: proxmox-pve
+    scrape_interval: 30s
+    metrics_path: /pve
+    params:
+      cluster: ["0"]
+      node: ["1"]
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/pve_hosts.json
+        refresh_interval: 60s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [exporter_module]
+        target_label: __param_module
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: pve-exporter:9221
+
+  # Linux / Kali guests (node_exporter :9100) via file_sd
+  - job_name: proxmox-guests-linux
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/guests_linux.json
+        refresh_interval: 60s
+
+  # Windows guests (windows_exporter :9182) via file_sd
+  - job_name: proxmox-guests-windows
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/guests_windows.json
+        refresh_interval: 60s

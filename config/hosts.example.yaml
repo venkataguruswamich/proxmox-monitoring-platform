@@ -1,0 +1,56 @@
+# Example multi-host standalone Proxmox registry.
+# Copy to config/hosts.yaml (gitignored) and adjust after verifying hosts 2 and 3.
+# Never put raw token secrets here; use ${ENV_VAR} placeholders.
+
+monitoring:
+  host_ip: "192.168.10.23"
+  prometheus_url: "${PROMETHEUS_URL}"
+  grafana_url: "${GRAFANA_URL}"
+  grafana_api_token: "${GRAFANA_API_TOKEN}"
+  grafana_folder: "Proxmox Monitoring"
+  protected_dashboard_uids:
+    - "10347"
+  pve_exporter_url: "http://pve-exporter:9221"
+  targets_dir: "targets"
+  backups_dir: "backups"
+  reports_dir: "reports"
+
+proxmox_hosts:
+  - host_id: "exfservps1"
+    hostname: "EXFSERVPS1"
+    address: "192.168.10.6"
+    port: 8006
+    node_name: "EXFSERVPS1"
+    expected_version: "9.1.0"
+    api_user: "monitoring@pve"
+    token_name: "${PVE_EXFSERVPS1_TOKEN_NAME}"
+    token_value: "${PVE_EXFSERVPS1_TOKEN_VALUE}"
+    exporter_module: "pve_exfservps1"
+    tls_verify: true
+    enabled: true
+
+  # Verify hostname, Proxmox version, and read-only token before enabling.
+  - host_id: "pve-host2"
+    hostname: "VERIFY_HOSTNAME_192_168_10_4"
+    address: "192.168.10.4"
+    port: 8006
+    node_name: "VERIFY_NODE_NAME"
+    api_user: "monitoring@pve"
+    token_name: "${PVE_HOST2_TOKEN_NAME}"
+    token_value: "${PVE_HOST2_TOKEN_VALUE}"
+    exporter_module: "pve_host2"
+    tls_verify: true
+    enabled: false
+
+  # Verify hostname, Proxmox version, and read-only token before enabling.
+  - host_id: "pve-host3"
+    hostname: "VERIFY_HOSTNAME_192_168_10_5"
+    address: "192.168.10.5"
+    port: 8006
+    node_name: "VERIFY_NODE_NAME"
+    api_user: "monitoring@pve"
+    token_name: "${PVE_HOST3_TOKEN_NAME}"
+    token_value: "${PVE_HOST3_TOKEN_VALUE}"
+    exporter_module: "pve_host3"
+    tls_verify: true
+    enabled: false

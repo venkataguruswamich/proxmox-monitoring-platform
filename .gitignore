@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+
+# Secrets & real environment configs (NEVER commit)
+.env
+*.secret
+*.secrets
+*.pem
+*.key
+*.tfstate
+*.tfstate.*
+config/hosts.yaml
+config/pve.yml
+config/prometheus.yml
+
+# Runtime artifacts
+backups/
+reports/
+targets/
+*.log
+*.tmp
+*.lock

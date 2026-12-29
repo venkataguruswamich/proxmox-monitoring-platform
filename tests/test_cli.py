@@ -1,0 +1,167 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from proxmox_mon.cli import build_parser, main
+from proxmox_mon.models import DiscoveredGuest, HostDiscoveryResult
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestCli(unittest.TestCase):
+    def test_all_required_commands_registered(self):
+        parser = build_parser()
+        required = {
+            "discover",
+            "report",
+            "add-proxmox",
+            "remove-proxmox",
+            "install-exporters",
+            "sync-targets",
+            "sync-dashboards",
+            "health-check",
+            "backup",
+            "rollback",
+        }
+        subparsers_action = next(
+            a for a in parser._actions if a.dest == "command"
+        )
+        self.assertTrue(required.issubset(set(subparsers_action.choices.keys())))
+
+    def test_health_check_on_example_config(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(
+                ["--config", str(REPO_ROOT / "config" / "hosts.example.yaml"), "health-check"]
+            )
+        self.assertEqual(rc, 0)
+        self.assertIn("config_ok", buf.getvalue())
+        self.assertIn("10347", buf.getvalue())
+
+    def test_backup_and_rollback_commands(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "sample.yaml"
+            bak_dir = root / "backups"
+            target.write_text("k: original\n", encoding="utf-8")
+
+            rc_bak = main(["backup", "--file", str(target), "--backup-dir", str(bak_dir)])
+            self.assertEqual(rc_bak, 0)
+
+            target.write_text("k: changed\n", encoding="utf-8")
+            rc_dry = main(
+                ["--dry-run", "rollback", "--target", str(target), "--backup-dir", str(bak_dir)]
+            )
+            self.assertEqual(rc_dry, 0)
+            self.assertEqual(target.read_text(encoding="utf-8"), "k: changed\n")
+
+            rc_rb = main(["rollback", "--target", str(target), "--backup-dir", str(bak_dir)])
+            self.assertEqual(rc_rb, 0)
+            self.assertEqual(target.read_text(encoding="utf-8"), "k: original\n")
+
+    def test_discover_and_report_commands_mocked(self):
+        fake_results = [
+            HostDiscoveryResult(
+                pve_host_id="exfservps1",
+                hostname="EXFSERVPS1",
+                address="192.0.2.1",
+                pve_version="9.1.0",
+                reachable=True,
+                guests=(
+                    DiscoveredGuest(
+                        pve_host_id="exfservps1",
+                        pve_host="192.0.2.1",
+                        node_name="EXFSERVPS1",
+                        vmid=101,
+                        name="test-vl-linux",
+                        guest_type="qemu",
+                        status="running",
+                        os_family="linux",
+                        dashboard_uid="pve-vm-abcdef1234567890",
+                    ),
+                ),
+            )
+        ]
+        with patch("proxmox_mon.cli.discover_all_hosts", return_value=fake_results):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(["--config", str(REPO_ROOT / "config" / "hosts.example.yaml"), "discover"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(buf.getvalue())["summary"]["total_qemu_vms"], 1)
+
+            with tempfile.TemporaryDirectory() as tmp:
+                out_csv = Path(tmp) / "inv.csv"
+                rc2 = main([
+                    "--config",
+                    str(REPO_ROOT / "config" / "hosts.example.yaml"),
+                    "report",
+                    "--format",
+                    "csv",
+                    "--output",
+                    str(out_csv),
+                ])
+                self.assertEqual(rc2, 0)
+                self.assertIn("test-vl-linux", out_csv.read_text(encoding="utf-8"))
+
+    def test_add_and_remove_proxmox_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = root / "hosts.yaml"
+            bak_dir = root / "backups"
+            cfg.write_text(
+                (REPO_ROOT / "config" / "hosts.example.yaml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            rc_add = main([
+                "--config", str(cfg), "--yes",
+                "add-proxmox",
+                "--host-id", "lab-host",
+                "--address", "192.0.2.50",
+                "--backup-dir", str(bak_dir),
+            ])
+            self.assertEqual(rc_add, 0)
+            rc_rem = main([
+                "--config", str(cfg), "--yes",
+                "remove-proxmox",
+                "--host-id", "lab-host",
+                "--backup-dir", str(bak_dir),
+            ])
+            self.assertEqual(rc_rem, 0)
+
+    def test_cli_rejects_invalid_timeout_and_retries(self):
+        cfg = str(REPO_ROOT / "config" / "hosts.example.yaml")
+        self.assertEqual(main(["--config", cfg, "discover", "--timeout", "0"]), 2)
+        self.assertEqual(main(["--config", cfg, "discover", "--timeout", "-1"]), 2)
+        self.assertEqual(main(["--config", cfg, "discover", "--retries", "-1"]), 2)
+        self.assertEqual(main(["--config", cfg, "report", "--timeout", "-2"]), 2)
+        self.assertEqual(main(["--config", cfg, "report", "--retries", "-1"]), 2)
+
+    def test_non_tty_without_yes_aborts_mutating_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "hosts.yaml"
+            cfg.write_text(
+                (REPO_ROOT / "config" / "hosts.example.yaml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            with patch("sys.stdin.isatty", return_value=False):
+                rc_add = main([
+                    "--config", str(cfg),
+                    "add-proxmox",
+                    "--host-id", "unconfirmed",
+                    "--address", "192.0.2.88",
+                ])
+                rc_rem = main([
+                    "--config", str(cfg),
+                    "remove-proxmox",
+                    "--host-id", "exfservps1",
+                ])
+            self.assertEqual(rc_add, 1)
+            self.assertEqual(rc_rem, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
