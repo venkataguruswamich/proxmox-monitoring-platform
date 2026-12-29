@@ -1,0 +1,11 @@
+# Production Rollout & Approval Matrix
+
+> **Planning document only.** No stage may be executed without explicit written approval.
+
+| Stage | Scope | Entry Criteria | Required Approval | Key Dependencies | Validation Checks | Success Criteria | Failure / Rollback Method | Evidence to Collect |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Stage 0** | Read-only discovery & prerequisites (`EXFSERGRAFANL1` + standalone PVE hosts) | Stage 0A complete; legacy script supplied | Platform Owner + Security | Legacy `proxmox_monitor.py`, `promtool`, RO tokens | `promtool check config/rules`, `health-check`, read-only API discovery | Exact hostnames, versions, datasource UID, and baseline backups confirmed | Read-only stage; discard temp files if aborted | Backup hashes, `promtool` output, masked discovery JSON |
+| **Stage 1** | Exporter compatibility validation & limited lab pilot | Stage 0 complete | Monitoring Lead | Lab hosts, trusted SHA-256 checksums | Live scrape of `node_exporter`, `windows_exporter`, `pve-exporter`; 10m alert firing test | Metrics match matrix; alerts fire & recover; rollback drill passes | Revert lab target JSON / restore previous binary | Prometheus API captures, alert timeline, dashboard exports |
+| **Stage 2** | Small approved Linux/Windows VM pilot | Stage 1 passed | Change Advisory + Platform Owner | Firewall rules scoped to `.23` only | CPU/RAM overhead, scrape health, dashboard accuracy, UID `10347` intact | 48h stable pilot with zero regression | `proxmox-mon rollback`, remove pilot target, restore prior exporter version | 48h metric screenshots/JSON, change record |
+| **Stage 3** | Expanded rollout in small batches | Stage 2 passed | Approval per batch | Validated backups per batch | `health-check`, `sync-targets --dry-run`, verify alerts/dashboards after each batch | Each batch green before starting next | Halt batch immediately on failure; roll back affected batch only | Per-batch approval & validation log |
+| **Stage 4** | Full monitored fleet rollout & handover | Stage 3 complete | IT Ops Manager + Security Owner | Final runbooks & rotation schedule | Full inventory coverage, alert routing test, no secrets in Git/logs | Formal operational acceptance signed | Roll back individual target or dashboard via registry backups | Signed acceptance report |

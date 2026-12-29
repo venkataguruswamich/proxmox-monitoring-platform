@@ -15,6 +15,8 @@ Production-oriented, reusable monitoring platform for **three independent (stand
 - **Milestone 6 (Complete):** Pre-deployment audit, cross-module offline integration tests, metric compatibility matrix (all live metrics marked `NOT VERIFIED`), security & threat-model review, production prerequisites checklist, and Stage 0–4 staged rollout plan. **Audit & planning only; NOT deployed to production.**
 - **Milestone 6.1 (Complete):** Integration defect remediation: aligned `config/prometheus.yml.example` with managed target files (`pve_hosts.json` explicitly marked externally managed), standardized canonical `host_id` label across targets/alerts/dashboards, wired `--include-individual-vms --inventory-json` into `sync-dashboards`, added local SHA-256 `artifact_integrity.py` verifier, and documented legacy script & tool availability as `NOT VERIFIED`. **Local only; NOT deployed to production.**
 - **Milestone 7 (Complete — container stack blocked on missing local images):** Isolated localhost-only staging structure (`staging/`), `docker-compose.yml` validated (`127.0.0.1:19090` / `13000`), localhost HTTP mock exporters (normal, high CPU/RAM, low disk, missing metric, `503` unavailable, recovery), production-IP safety guard, backup/restore tests, and staging documentation. **Prometheus/Grafana containers NOT started (images not present locally; no pull performed).**
+- **Milestone 7.1A–7.2 (Complete):** Digest-pinned staging images (`prom/prometheus:v3.13.7`, `grafana/grafana:13.4.0`, `python:3.12-slim`), isolated `staging-net`, full Prometheus/Grafana runtime validation, `ProxmoxMonitoringTargetDown` (`for: 2m`) verified `inactive -> pending -> firing -> inactive`, metric compatibility audit, and production-readiness gap report.
+- **Milestone 8 Stage 0A (Complete — offline only):** Stage 0 readiness checklist, configuration review, trusted SHA-256 installer integrity design, and Stage 0–4 rollout approval matrix. **No production systems contacted.**
 
 ## Architecture Overview
 
@@ -100,6 +102,11 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 ## Documentation
 
+- [Stage 0 Readiness Checklist](docs/stage-0-readiness-checklist.md)
+- [Stage 0 Configuration Review](docs/stage-0-configuration-review.md)
+- [Exporter Integrity Design](docs/exporter-integrity-design.md)
+- [Production Rollout Approval Matrix](docs/production-rollout-approval-matrix.md)
+- [Production Readiness Gap Report](docs/production-readiness-gap-report.md)
 - [Local Staging Guide](staging/README.md)
 - [Local Staging Architecture](docs/local-staging-architecture.md)
 - [Local Staging Validation](docs/local-staging-validation.md)

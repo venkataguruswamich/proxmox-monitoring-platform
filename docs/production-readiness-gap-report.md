@@ -1,7 +1,8 @@
-# Production Readiness Gap Report (Milestone 7.2)
+# Production Readiness Gap Report (Updated — Milestone 8 Stage 0A)
 
-**Decision:** **NOT READY — REMAINING BLOCKERS**  
-*(Do not interpret passing local staging tests as production readiness.)*
+**Stage 0A Readiness Decision:** **READY FOR STAGE 0 READ-ONLY ASSESSMENT**  
+**Production Deployment Decision:** **NOT READY — REMAINING BLOCKERS**  
+*(Do not use the label `PRODUCTION READY` until live Stage 0–3 validations pass.)*
 
 ---
 
