@@ -37,7 +37,7 @@ def build_linux_rules(t: AlertThresholds | None = None) -> dict[str, Any]:
                         "labels": {"severity": "warning", "os_family": "linux"},
                         "annotations": {
                             "summary": "Linux guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id }})",
-                            "description": "Node Exporter target {{ $labels.instance }} on host {{ $labels.host_id }} has been unreachable for {{ $value }}. Verify whether the VM is intentionally stopped.",
+                            "description": f"Node Exporter target {{{{ $labels.instance }}}} on host {{{{ $labels.host_id }}}} has been unreachable for more than {th.instance_down_for}. Verify whether the VM is intentionally stopped.",
                         },
                     },
                     {

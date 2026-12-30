@@ -136,7 +136,10 @@ def build_parser() -> argparse.ArgumentParser:
     rem_p.add_argument("--host-id", required=True, help="Logical host ID to remove")
     rem_p.add_argument("--backup-dir", default="backups", help="Backup destination directory")
 
-    inst_p = sub.add_parser("install-exporters", help="Plan/install guest exporters (approval required)")
+    inst_p = sub.add_parser(
+        "install-exporters",
+        help="Disabled by safety policy (use plan-exporter-install / validate-exporter-plan instead)",
+    )
     inst_p.add_argument("--host-id", help="Limit to a specific Proxmox host")
     inst_p.add_argument("--vmid", type=int, help="Limit to a specific VMID")
 
@@ -820,6 +823,17 @@ def _cmd_rollback(args: argparse.Namespace, logger) -> int:
     return 0
 
 
+def _cmd_install_exporters(args: argparse.Namespace, logger) -> int:
+    logger.error(
+        "Remote exporter installation is disabled by safety policy "
+        "(target host_id=%s, vmid=%s). Use 'plan-exporter-install', "
+        "'validate-exporter-plan', and 'rollback-exporter' for offline planning.",
+        args.host_id or "all",
+        args.vmid if args.vmid is not None else "all",
+    )
+    return 2
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -853,6 +867,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_list_managed_exporters(args, logger)
     if cmd == "rollback-exporter":
         return _cmd_rollback_exporter(args, logger)
+    if cmd == "install-exporters":
+        return _cmd_install_exporters(args, logger)
     if cmd == "health-check":
         return _cmd_health_check(args, logger)
     if cmd == "backup":
