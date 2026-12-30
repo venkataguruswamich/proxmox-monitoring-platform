@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "exporters": {
+    "example-vm-101": {
+      "target_id": "example-vm-101",
+      "exporter": "node_exporter",
+      "os_family": "linux",
+      "architecture": "amd64",
+      "installed_version": "1.10.2",
+      "previous_version": null,
+      "port": 9100,
+      "service_name": "node_exporter.service",
+      "install_dir": "/opt/monitoring/exporters/node_exporter",
+      "ownership_status": "managed"
+    }
+  }
+}

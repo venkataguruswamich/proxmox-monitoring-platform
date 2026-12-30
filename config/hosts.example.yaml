@@ -1,9 +1,9 @@
-# Example multi-host standalone Proxmox registry.
-# Copy to config/hosts.yaml (gitignored) and adjust after verifying hosts 2 and 3.
+# Example multi-host standalone Proxmox registry (RFC 5737 documentation IPs only).
+# Copy to config/hosts.yaml (gitignored) and replace with verified host details.
 # Never put raw token secrets here; use ${ENV_VAR} placeholders.
 
 monitoring:
-  host_ip: "192.168.10.23"
+  host_ip: "192.0.2.10"
   prometheus_url: "${PROMETHEUS_URL}"
   grafana_url: "${GRAFANA_URL}"
   grafana_api_token: "${GRAFANA_API_TOKEN}"
@@ -17,10 +17,10 @@ monitoring:
 
 proxmox_hosts:
   - host_id: "exfservps1"
-    hostname: "EXFSERVPS1"
-    address: "192.168.10.6"
+    hostname: "PVE-EXAMPLE-01"
+    address: "192.0.2.11"
     port: 8006
-    node_name: "EXFSERVPS1"
+    node_name: "PVE-EXAMPLE-01"
     expected_version: "9.1.0"
     api_user: "monitoring@pve"
     token_name: "${PVE_EXFSERVPS1_TOKEN_NAME}"
@@ -31,8 +31,8 @@ proxmox_hosts:
 
   # Verify hostname, Proxmox version, and read-only token before enabling.
   - host_id: "pve-host2"
-    hostname: "VERIFY_HOSTNAME_192_168_10_4"
-    address: "192.168.10.4"
+    hostname: "VERIFY_HOSTNAME_HOST2"
+    address: "192.0.2.12"
     port: 8006
     node_name: "VERIFY_NODE_NAME"
     api_user: "monitoring@pve"
@@ -44,8 +44,8 @@ proxmox_hosts:
 
   # Verify hostname, Proxmox version, and read-only token before enabling.
   - host_id: "pve-host3"
-    hostname: "VERIFY_HOSTNAME_192_168_10_5"
-    address: "192.168.10.5"
+    hostname: "VERIFY_HOSTNAME_HOST3"
+    address: "192.0.2.13"
     port: 8006
     node_name: "VERIFY_NODE_NAME"
     api_user: "monitoring@pve"
