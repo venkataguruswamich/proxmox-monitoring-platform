@@ -1,0 +1,5 @@
+# Example SHA-256 checksum manifest (PLACEHOLDERS ONLY — NOT VALID RELEASE DIGESTS).
+# Replace with out-of-band verified checksums from official upstream release manifests
+# before passing to proxmox_mon.artifact_integrity.verify_file_sha256().
+0000000000000000000000000000000000000000000000000000000000000000  node_exporter-1.10.2.linux-amd64.tar.gz
+0000000000000000000000000000000000000000000000000000000000000000  windows_exporter-0.29.2-amd64.msi
