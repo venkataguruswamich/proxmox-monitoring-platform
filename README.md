@@ -20,26 +20,36 @@ Production-oriented, reusable monitoring platform for **three independent (stand
 
 ## Architecture Overview
 
-See [docs/architecture.md](docs/architecture.md) for the full design. Key packages under `src/proxmox_mon/`:
+See [docs/architecture.md](docs/architecture.md) and [docs/repository-structure.md](docs/repository-structure.md) for the full design.
 
-- `models.py` — immutable dataclasses for hosts, nodes, guests, storage, and settings.
-- `validators.py` — shared RFC-1123 address, port, env-var name, node name, and API endpoint validators.
-- `config.py` — YAML loader (`yaml.safe_load`) with `${ENV_VAR}` interpolation and strict validation.
-- `proxmox_client.py` — read-only multi-host Proxmox API client and discovery service.
-- `host_registry.py` — lock-safe, idempotent `add-proxmox` / `remove-proxmox` mutators.
-- `reports.py` — deterministic JSON and formula-safe CSV inventory report writers (`0600`).
-- `fs_utils.py` — symlink-safe atomic writes, `0700` backup directories, `0600` backups, rollback.
-- `logging_utils.py` — structured JSON/text logging with token, header, short-secret, and traceback redaction.
-- `uid.py` — deterministic Grafana dashboard UID generator (`pve-vm-<sha256[:16]>`).
-- `cli.py` — CLI entry point for all 10 commands.
+### Top-Level Directories
+- `src/proxmox_mon/` — core Python package (27 modules + `__init__.py`).
+- `tests/` — offline unit, consistency, hygiene, and end-to-end integration tests.
+- `config/` — sanitized example YAML configs (RFC 5737 documentation IPs, `${ENV_VAR}` placeholders only).
+- `inventory/` — example inventory JSON fixture and local export directory (live exports gitignored).
+- `exporters/` — example exporter registry and placeholder SHA-256 checksum manifest.
+- `prometheus/` — managed alert rule YAML files (`linux-alerts.yml`, `windows-alerts.yml`, `proxmox-alerts.yml`) and `file_sd` snippet.
+- `grafana/` — 4 fleet/overview dashboard JSONs and provisioning examples.
+- `staging/` — isolated localhost-only Docker Compose staging stack, mock HTTP exporters, safety guard, and tests.
+- `scripts/` — offline validation runner (`validate_all.sh`) and portable secret/hygiene scanner (`secret_scan.py`).
+- `docs/` — architecture, security, integration, rollout, and audit documentation.
+
+### Modules under `src/proxmox_mon/`
+- **Core & Config:** `models.py`, `validators.py`, `config.py`, `fs_utils.py`, `logging_utils.py`, `uid.py`
+- **Discovery & Reporting:** `proxmox_client.py`, `host_registry.py`, `reports.py`
+- **Prometheus & Alerts:** `profile_manager.py`, `target_generator.py`, `target_sync.py`, `alert_rules.py`
+- **Grafana:** `grafana_client.py`, `dashboard_models.py`, `dashboard_generator.py`, `dashboard_registry.py`, `dashboard_sync.py`
+- **Exporters & Integrity:** `exporter_models.py`, `exporter_profiles.py`, `exporter_planner.py`, `exporter_executor.py`, `exporter_validator.py`, `exporter_registry.py`, `exporter_rollback.py`, `artifact_integrity.py`
+- **CLI:** `cli.py`
 
 ## Installation (Development)
 
-Requires Python 3.11+, `PyYAML>=6.0`, and `requests>=2.31`.
+Requires Python 3.11+, `PyYAML>=6.0`, and `requests>=2.31` (see `requirements.txt` and `pyproject.toml`).
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements.txt
 pip install -e .
 ```
 
@@ -56,6 +66,7 @@ chmod 600 config/hosts.yaml
 
 - Real credentials belong only in `.env` or secret files outside Git (`0600`).
 - `config/hosts.yaml` references secrets exclusively via `${ENV_VAR}` placeholders.
+- Example configs use RFC 5737 documentation IPs (`192.0.2.0/24`) — never commit real production IPs or tokens.
 - Newly added hosts default to `enabled: false` until identity, version, and read-only credentials are verified.
 
 ## CLI Usage
@@ -64,24 +75,47 @@ chmod 600 config/hosts.yaml
 # Validate config
 PYTHONPATH=src python3 -m proxmox_mon.cli --config config/hosts.example.yaml health-check
 
-# Dry-run discovery and CSV report (no network calls)
+# Dry-run discovery, reports, and target sync (no network calls)
 PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run --config config/hosts.example.yaml discover
 PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run --config config/hosts.example.yaml report --format csv
+PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run --config config/hosts.example.yaml sync-targets
+
+# Validate dashboards and preview per-VM dashboard generation from example inventory
+PYTHONPATH=src python3 -m proxmox_mon.cli validate-dashboards --dir grafana/dashboards
+PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run sync-dashboards \
+  --include-individual-vms --inventory-json inventory/inventory.example.json
+PYTHONPATH=src python3 -m proxmox_mon.cli list-managed-dashboards --registry grafana/registry.json
+
+# Plan, validate, inspect, and plan rollback for exporters (offline planning only)
+PYTHONPATH=src python3 -m proxmox_mon.cli plan-exporter-install \
+  --target-id vm-101 --os linux --arch amd64 --profile linux_node_exporter --output /tmp/plan.json
+PYTHONPATH=src python3 -m proxmox_mon.cli validate-exporter-plan --plan /tmp/plan.json
+PYTHONPATH=src python3 -m proxmox_mon.cli list-managed-exporters --registry exporters/registry.example.json
+PYTHONPATH=src python3 -m proxmox_mon.cli rollback-exporter --target-id example-vm-101 --registry exporters/registry.example.json
 
 # Manage hosts (creates backup, validates candidate config, requires confirmation or --yes)
 PYTHONPATH=src python3 -m proxmox_mon.cli --config config/hosts.yaml add-proxmox --host-id pve-lab --address 192.0.2.50
 PYTHONPATH=src python3 -m proxmox_mon.cli --config config/hosts.yaml remove-proxmox --host-id pve-lab
 
-# Back up and restore config files
+# Back up and restore config files (rollback procedure)
 PYTHONPATH=src python3 -m proxmox_mon.cli backup --file config/hosts.yaml
 PYTHONPATH=src python3 -m proxmox_mon.cli rollback --target config/hosts.yaml
 ```
 
-## Running Tests (Mocked Only)
+> **Note:** `install-exporters` is intentionally disabled by safety policy (exits non-zero) and directs operators to the offline planning commands above.
+
+## Running Tests & Offline Validation
 
 ```bash
-python3 -m compileall -q src tests
+# Full offline validation suite (compile, unit/staging tests, safety, secret scan, JSON/YAML, dashboards, promtool)
+./scripts/validate_all.sh
+
+# Or individually:
+python3 -m compileall -q src tests staging scripts
 PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 -m unittest discover -s staging/tests -v
+python3 staging/scripts/check_staging_safety.py
+python3 scripts/secret_scan.py
 ```
 
 ## Security Model
@@ -92,13 +126,22 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - Path traversal, malformed hostnames, invalid ports, and symlinked config/backup paths are rejected.
 - Protected Grafana dashboard UID `10347` is preserved by default.
 - Stopped VMs and LXCs are never automatically started.
+- SHA-256 artifact integrity verification (`artifact_integrity.py`) is provided for future remote installer workflows.
+
+## Rollback Procedures
+
+- **Configuration files:** `proxmox-mon rollback --target config/hosts.yaml` (restores newest `0600` backup from `backups/`, or pass `--backup <path>`).
+- **Prometheus targets:** `sync-targets` creates timestamped backups before modifying `linux.json`, `windows.json`, or `proxmox-nodes.json`; restore from `backups/` and reload Prometheus only during an approved change window.
+- **Grafana dashboards:** `sync-dashboards` preserves protected UID `10347` and backs up overwritten managed dashboards.
+- **Exporters:** `proxmox-mon rollback-exporter --target-id <id> --registry exporters/registry.json` emits a validated rollback plan (plan-only).
 
 ## Current Limitations
 
-- `sync-targets` (Milestone 3), `sync-dashboards` (Milestone 4), and `install-exporters` (Milestone 5) remain scaffolded.
-- No live validation against `EXFSERVPS1`, `192.168.10.4`, `192.168.10.5`, or `test-vl-linux` has been performed.
-- Existing `/opt/monitoring/automation/proxmox_monitor.py` has not yet been inspected.
-- Dependency CVE scanning (`pip-audit`/`bandit`) and line-coverage reporting (`coverage`) are not installed locally.
+- **Live production validation not yet performed:** No live Proxmox API, production `/opt/monitoring`, production Prometheus, or production Grafana connections have been executed.
+- **Remote exporter execution intentionally disabled:** `exporter_executor.py` provides `MockExporterExecutor` only; SSH/WinRM/Ansible execution requires a separate approved milestone with out-of-band verified SHA-256 digests.
+- **Legacy script audit pending:** `/opt/monitoring/automation/proxmox_monitor.py` has not been audited (no local copy inside this repository).
+- **External scanners optional:** `bandit`, `pip-audit`, `ruff`, and `coverage` are not pre-installed in the offline host environment (portable stdlib `scripts/secret_scan.py` is included).
+- **`promtool` validation:** Available via the local `prom/prometheus:v3.13.7` container image (`--network none`, read-only mount) inside `scripts/validate_all.sh`.
 
 ## Documentation
 
@@ -125,10 +168,3 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 - [Repository Structure](docs/repository-structure.md)
 - [Security Design](docs/security-design.md)
 - [Test Strategy](docs/test-strategy.md)
-
-## Future Milestones
-
-- **Milestone 3:** Prometheus `file_sd` target generation, `pve.yml` multi-module profiles, alert rules, `sync-targets`.
-- **Milestone 4:** Grafana dashboard builder (`Proxmox Infrastructure Overview` + per-QEMU VM templates) and `sync-dashboards`.
-- **Milestone 5:** Approval-gated guest exporter installation workflow (`192.168.10.23`-scoped firewall rules).
-- **Milestone 6:** Production audit of `/opt/monitoring` and staged rollout starting with `EXFSERVPS1`.
