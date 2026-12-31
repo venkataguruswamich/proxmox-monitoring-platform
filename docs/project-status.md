@@ -1,6 +1,6 @@
 # Project status and completion method
 
-Date: 2026-12-31. Branch `feature/complete-defect-remediation` from `b679d78`, uncommitted. Stage 8 is prepared and awaits approval ([plan](stage-8-plan.md)).
+Date: 2026-12-31. Branch `feature/complete-defect-remediation` from `b679d78`, pushed, not merged. Stage 8 is prepared and awaits approval ([plan](stage-8-plan.md)).
 Nothing is deployed. Items count only when verifiable here; partial items count as not done.
 
 ## Development: 22 / 23 (95.7%)
@@ -30,4 +30,4 @@ target-file permission approach decided; notification routing.
 `0.35×95.7 + 0.20×70.6 + 0.15×96.2 + 0.30×0 = 62.0%`
 
 The weights are a project judgement. Item sizes are unequal, so read this as a checklist count,
-not an effort estimate. CI has not run on this work.
+not an effort estimate. CI passed on `05d2804`.

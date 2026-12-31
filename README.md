@@ -518,7 +518,7 @@ Calculated 2026-12-31 on branch `feature/complete-defect-remediation` (uncommitt
 | API pilot preflight | Offline only | Stage 4A | Live pilot (Stage 4B blocked) |
 | Exporter coverage | Done (offline) | Stage 5 | Real exporter data |
 | Prometheus readiness | Done (offline) | Stage 6 | Existing production config review |
-| Defect remediation | Done locally | 3 defects, 5 gaps, regression tests | Review and merge; CI not yet run |
+| Defect remediation | Done locally | 3 defects, 5 gaps, regression tests | Review and merge |
 | Alert rules | Done locally | 19 rules, `promtool` unit tests | Deploy Alertmanager with real receivers; live tuning |
 | Grafana dashboards | Done locally | 6 load in an isolated Grafana 13.4.0 | Visual check against real data |
 | Documentation | Written | This README and `docs/` | Verify deployment steps on hardware |

@@ -1,6 +1,6 @@
 # Validation report
 
-Run 2026-12-31 on the monitoring host `EXFSERGRAFANL1`, in throwaway containers, on the uncommitted working tree based on `b679d78`.
+Run 2026-12-31 on the monitoring host `EXFSERGRAFANL1`, in throwaway containers, on the tree committed as `05d2804` (based on `b679d78`).
 All data synthetic. No live Proxmox, Prometheus or Grafana was contacted.
 
 | Test | Result | Evidence |
@@ -18,7 +18,7 @@ All data synthetic. No live Proxmox, Prometheus or Grafana was contacted.
 | pip-audit `-r requirements.txt` | PASS | no known vulnerabilities (resolves the newest allowed versions) |
 | Installed `requests` 2.31.0 on this host | FAIL (environment) | advisories PYSEC-2026-1872, -1873, -2275; fixed by 2.33.0 |
 | `git diff --check` | PASS | no output |
-| GitHub Actions CI | NOT RUN | nothing pushed |
+| GitHub Actions CI | PASS | [run 52988214311](https://github.com/venkataguruswamich/proxmox-monitoring-platform/actions/runs/52988214311) on `05d2804` |
 | Staging Docker Compose | CONFIG ONLY | `docker compose config` valid; stack not started |
 | Live infrastructure | BLOCKED | needs `APPROVE STAGE 8` |
 
