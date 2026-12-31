@@ -8,36 +8,6 @@ A secure, modular, offline-validated monitoring readiness and automation platfor
 
 > **Important Status Notice:** All development and validation completed to date is **offline and mocked**. Zero live Proxmox API calls, zero exporter deployments, and zero production Prometheus/Grafana modifications have been executed. Live infrastructure verification remains **BLOCKED** pending administrator approval of six Stage 4B prerequisites.
 
----
-
-## Table of Contents
-
-1. [Project Overview](#project-overview)
-2. [Project Progress and Completion Status](#project-progress-and-completion-status)
-3. [Architecture Diagram](#architecture-diagram)
-4. [Technology Stack](#technology-stack)
-5. [System Requirements](#system-requirements)
-6. [How to Clone the GitHub Repository](#how-to-clone-the-github-repository)
-7. [Local Installation and Development Setup](#local-installation-and-development-setup)
-8. [Project Directory Structure](#project-directory-structure)
-9. [CLI Commands and Usage](#cli-commands-and-usage)
-10. [Monitoring Architecture and Exporters](#monitoring-architecture-and-exporters)
-11. [Prometheus Configuration](#prometheus-configuration)
-12. [Grafana Dashboards](#grafana-dashboards)
-13. [Prometheus Alert Rules](#prometheus-alert-rules)
-14. [Deployment Guide](#deployment-guide)
-15. [Network and Firewall Requirements](#network-and-firewall-requirements)
-16. [Security Best Practices](#security-best-practices)
-17. [Testing and Validation](#testing-and-validation)
-18. [Troubleshooting Guide](#troubleshooting-guide)
-19. [Backup and Rollback](#backup-and-rollback)
-20. [Project Roadmap and Pending Work](#project-roadmap-and-pending-work)
-21. [Contribution Guide](#contribution-guide)
-22. [Documentation References](#documentation-references)
-23. [Disclaimer and Authorization Requirements](#disclaimer-and-authorization-requirements)
-
----
-
 ## Project Overview
 
 The **Proxmox Monitoring Platform** provides a structured, security-first path from offline configuration validation to controlled, centralized infrastructure monitoring.
@@ -486,6 +456,35 @@ git diff --check
 - [Stage 6 Prometheus Integration](docs/stage-6-prometheus-integration.md)
 - [Metric Compatibility Matrix](docs/metric-compatibility-matrix.md)
 - [Architecture](docs/architecture.md) · [Security Design](docs/security-design.md) · [Staged Rollout Plan](docs/staged-rollout-plan.md) · [Local Staging Guide](staging/README.md)
+
+---
+---
+
+## Table of Contents
+
+1. [Project Overview](#project-overview)
+2. [Project Progress and Completion Status](#project-progress-and-completion-status)
+3. [Architecture Diagram](#architecture-diagram)
+4. [Technology Stack](#technology-stack)
+5. [System Requirements](#system-requirements)
+6. [How to Clone the GitHub Repository](#how-to-clone-the-github-repository)
+7. [Local Installation and Development Setup](#local-installation-and-development-setup)
+8. [Project Directory Structure](#project-directory-structure)
+9. [CLI Commands and Usage](#cli-commands-and-usage)
+10. [Monitoring Architecture and Exporters](#monitoring-architecture-and-exporters)
+11. [Prometheus Configuration](#prometheus-configuration)
+12. [Grafana Dashboards](#grafana-dashboards)
+13. [Prometheus Alert Rules](#prometheus-alert-rules)
+14. [Deployment Guide](#deployment-guide)
+15. [Network and Firewall Requirements](#network-and-firewall-requirements)
+16. [Security Best Practices](#security-best-practices)
+17. [Testing and Validation](#testing-and-validation)
+18. [Troubleshooting Guide](#troubleshooting-guide)
+19. [Backup and Rollback](#backup-and-rollback)
+20. [Project Roadmap and Pending Work](#project-roadmap-and-pending-work)
+21. [Contribution Guide](#contribution-guide)
+22. [Documentation References](#documentation-references)
+23. [Disclaimer and Authorization Requirements](#disclaimer-and-authorization-requirements)
 
 ---
 
