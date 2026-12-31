@@ -24,6 +24,12 @@ from .dashboard_generator import (
 from .dashboard_models import DashboardValidationError, validate_dashboard_json
 from .dashboard_registry import DashboardRegistryError, load_registry
 from .dashboard_sync import sync_dashboards
+from .exporter_coverage import (
+    ExporterCoverageError,
+    format_exporter_coverage_json,
+    render_exporter_coverage_text,
+    run_exporter_coverage_report,
+)
 from .exporter_executor import ExporterExecutionError, MockExporterExecutor
 from .exporter_models import ExporterTargetSpec
 from .exporter_planner import plan_exporter_installation
@@ -386,6 +392,41 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: text)",
     )
     ap_p.add_argument(
+        "--output",
+        help="Optional output file path (written safely with mode 0600)",
+    )
+
+    ec_p = sub.add_parser(
+        "exporter-coverage",
+        help="Run offline exporter coverage and gap analysis report",
+    )
+    ec_p.add_argument(
+        "--inventory-json",
+        help="Optional local JSON inventory fixture",
+    )
+    ec_p.add_argument(
+        "--exporters-registry",
+        help="Optional local exporter registry JSON",
+    )
+    ec_p.add_argument(
+        "--metric-fixture",
+        action="append",
+        default=[],
+        metavar="HOST_ID:EXPORTER=PATH",
+        help="Repeatable local Prometheus exposition fixture",
+    )
+    ec_p.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail (exit 1) if any WARN findings remain",
+    )
+    ec_p.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    ec_p.add_argument(
         "--output",
         help="Optional output file path (written safely with mode 0600)",
     )
@@ -924,6 +965,35 @@ def _cmd_rollback_exporter(args: argparse.Namespace, logger) -> int:
     return 0 if rb_plan.valid else 1
 
 
+def _cmd_exporter_coverage(args: argparse.Namespace, logger) -> int:
+    try:
+        report = run_exporter_coverage_report(
+            inventory_json=args.inventory_json,
+            exporters_registry=args.exporters_registry,
+            metric_fixture_specs=args.metric_fixture,
+            strict=bool(args.strict),
+        )
+    except (ExporterCoverageError, ValueError, OSError) as exc:
+        logger.error("Exporter coverage error: %s", exc)
+        return 2
+
+    rendered = (
+        format_exporter_coverage_json(report)
+        if args.format == "json"
+        else render_exporter_coverage_text(report)
+    )
+    if args.output:
+        try:
+            atomic_write_text(args.output, rendered, mode=0o600)
+        except (OSError, ValueError) as exc:
+            logger.error("Failed to write exporter coverage report to %s: %s", args.output, exc)
+            return 2
+        logger.info("Wrote exporter coverage report to %s", args.output)
+
+    print(rendered, end="")
+    return 0 if report.passed else 1
+
+
 def _cmd_api_pilot_preflight(args: argparse.Namespace, logger, redactor) -> int:
     try:
         cfg = load_config(args.config, require_secrets=False)
@@ -1138,6 +1208,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rollback_exporter(args, logger)
     if cmd == "install-exporters":
         return _cmd_install_exporters(args, logger)
+    if cmd == "exporter-coverage":
+        return _cmd_exporter_coverage(args, logger)
     if cmd == "api-pilot-preflight":
         return _cmd_api_pilot_preflight(args, logger, redactor)
     if cmd == "inventory-audit":
