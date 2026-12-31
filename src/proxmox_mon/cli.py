@@ -49,6 +49,12 @@ from .inventory_audit import (
 from .logging_utils import configure_logging
 from .models import DiscoveredGuest
 from .profile_manager import load_profile_config
+from .prometheus_readiness import (
+    PrometheusReadinessError,
+    format_prometheus_readiness_json,
+    render_prometheus_readiness_text,
+    run_prometheus_readiness,
+)
 from .proxmox_client import (
     DEFAULT_MAX_RETRIES,
     DEFAULT_TIMEOUT_SECONDS,
@@ -427,6 +433,42 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: text)",
     )
     ec_p.add_argument(
+        "--output",
+        help="Optional output file path (written safely with mode 0600)",
+    )
+
+    pr_p = sub.add_parser(
+        "prometheus-readiness",
+        help="Run offline Prometheus scrape config, target, TLS, and metric readiness validation",
+    )
+    pr_p.add_argument(
+        "--prometheus-config",
+        required=True,
+        help="Path to Prometheus YAML configuration file",
+    )
+    pr_p.add_argument(
+        "--targets-dir",
+        help="Optional local directory of file_sd JSON target files to validate",
+    )
+    pr_p.add_argument(
+        "--metric-fixture",
+        action="append",
+        default=[],
+        metavar="HOST_ID:EXPORTER=PATH",
+        help="Repeatable local Prometheus exposition fixture",
+    )
+    pr_p.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail (exit 1) if any WARN findings remain",
+    )
+    pr_p.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    pr_p.add_argument(
         "--output",
         help="Optional output file path (written safely with mode 0600)",
     )
@@ -965,6 +1007,35 @@ def _cmd_rollback_exporter(args: argparse.Namespace, logger) -> int:
     return 0 if rb_plan.valid else 1
 
 
+def _cmd_prometheus_readiness(args: argparse.Namespace, logger) -> int:
+    try:
+        report = run_prometheus_readiness(
+            args.prometheus_config,
+            targets_dir=args.targets_dir,
+            metric_fixture_specs=args.metric_fixture,
+            strict=bool(args.strict),
+        )
+    except (PrometheusReadinessError, ValueError, OSError) as exc:
+        logger.error("Prometheus readiness error: %s", exc)
+        return 2
+
+    rendered = (
+        format_prometheus_readiness_json(report)
+        if args.format == "json"
+        else render_prometheus_readiness_text(report)
+    )
+    if args.output:
+        try:
+            atomic_write_text(args.output, rendered, mode=0o600)
+        except (OSError, ValueError) as exc:
+            logger.error("Failed to write Prometheus readiness report to %s: %s", args.output, exc)
+            return 2
+        logger.info("Wrote Prometheus readiness report to %s", args.output)
+
+    print(rendered, end="")
+    return 0 if report.passed else 1
+
+
 def _cmd_exporter_coverage(args: argparse.Namespace, logger) -> int:
     try:
         report = run_exporter_coverage_report(
@@ -1208,6 +1279,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rollback_exporter(args, logger)
     if cmd == "install-exporters":
         return _cmd_install_exporters(args, logger)
+    if cmd == "prometheus-readiness":
+        return _cmd_prometheus_readiness(args, logger)
     if cmd == "exporter-coverage":
         return _cmd_exporter_coverage(args, logger)
     if cmd == "api-pilot-preflight":
