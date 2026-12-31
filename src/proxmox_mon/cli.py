@@ -28,6 +28,12 @@ from .exporter_validator import validate_exporter_plan_dict
 from .fs_utils import atomic_write_text, create_backup, ensure_not_symlink, list_backups, rollback_file
 from .grafana_client import GrafanaAPIError, GrafanaClient
 from .host_registry import add_proxmox_host, remove_proxmox_host
+from .inventory_audit import (
+    InventoryAuditError,
+    format_inventory_audit_json,
+    render_inventory_audit_text,
+    run_inventory_audit,
+)
 from .logging_utils import configure_logging
 from .models import DiscoveredGuest
 from .profile_manager import load_profile_config
@@ -283,6 +289,48 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: text)",
     )
     rd_p.add_argument(
+        "--output",
+        help="Optional output file path (written safely with mode 0600)",
+    )
+
+    ia_p = sub.add_parser(
+        "inventory-audit",
+        help="Run offline inventory, exporter coverage, and staging safety audit",
+    )
+    ia_p.add_argument(
+        "--config",
+        default=argparse.SUPPRESS,
+        help="Path to hosts YAML configuration (overrides global --config)",
+    )
+    ia_p.add_argument(
+        "--inventory-json",
+        help="Optional local JSON inventory fixture for guest/host mapping audit",
+    )
+    ia_p.add_argument(
+        "--exporters-registry",
+        help="Optional local exporter registry JSON for version coverage audit",
+    )
+    ia_p.add_argument(
+        "--staging-dir",
+        help="Optional staging directory to scan for forbidden production IPs",
+    )
+    ia_p.add_argument(
+        "--check-assets",
+        action="store_true",
+        help="Verify required alert rule files and core Grafana dashboards exist",
+    )
+    ia_p.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail (exit 1) if any WARN findings remain",
+    )
+    ia_p.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    ia_p.add_argument(
         "--output",
         help="Optional output file path (written safely with mode 0600)",
     )
@@ -821,6 +869,41 @@ def _cmd_rollback_exporter(args: argparse.Namespace, logger) -> int:
     return 0 if rb_plan.valid else 1
 
 
+def _cmd_inventory_audit(args: argparse.Namespace, logger, redactor) -> int:
+    try:
+        cfg = load_config(args.config, require_secrets=False)
+        redactor.add_secrets(cfg.collect_secrets())
+        repo_root = Path(__file__).resolve().parents[2] if args.check_assets else None
+        report = run_inventory_audit(
+            args.config,
+            inventory_json=args.inventory_json,
+            exporters_registry=args.exporters_registry,
+            staging_dir=args.staging_dir,
+            repo_root=repo_root,
+            strict=bool(args.strict),
+            config=cfg,
+        )
+    except (ConfigError, InventoryAuditError, ValueError, OSError) as exc:
+        logger.error("Inventory audit execution error: %s", exc)
+        return 2
+
+    rendered = (
+        format_inventory_audit_json(report)
+        if args.format == "json"
+        else render_inventory_audit_text(report)
+    )
+    if args.output:
+        try:
+            atomic_write_text(args.output, rendered, mode=0o600)
+        except OSError as exc:
+            logger.error("Failed to write inventory audit report to %s: %s", args.output, exc)
+            return 2
+        logger.info("Wrote inventory audit report to %s", args.output)
+
+    print(rendered, end="")
+    return 0 if report.passed else 1
+
+
 def _cmd_readiness(args: argparse.Namespace, logger, redactor) -> int:
     try:
         # Load secrets strictly for log redaction if present in environment.
@@ -965,6 +1048,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rollback_exporter(args, logger)
     if cmd == "install-exporters":
         return _cmd_install_exporters(args, logger)
+    if cmd == "inventory-audit":
+        return _cmd_inventory_audit(args, logger, redactor)
     if cmd == "readiness":
         return _cmd_readiness(args, logger, redactor)
     if cmd == "health-check":
