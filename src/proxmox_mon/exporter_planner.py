@@ -55,7 +55,8 @@ def plan_exporter_installation(
             unresolved_requirements=("Valid listen address and TCP port required",),
         )
 
-    if listen_address in ("0.0.0.0", "::"):
+    # Validation only: warn on wildcard listen addresses without binding a socket.
+    if listen_address in ("0.0.0.0", "::"):  # nosec B104
         warnings.append(
             f"Listen address {listen_address} binds all interfaces; restrict firewall strictly to monitoring server IP."
         )
