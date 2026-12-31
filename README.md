@@ -508,7 +508,7 @@ clustered Proxmox, automated remote installation.
 
 ## 7. Project completion status
 
-Calculated 2026-12-31 on branch `feature/complete-defect-remediation` (uncommitted).
+Calculated 2026-12-31 on branch `feature/complete-defect-remediation` (pushed, not merged).
 
 | Area | Status | Evidence | Remaining work |
 | --- | --- | --- | --- |
