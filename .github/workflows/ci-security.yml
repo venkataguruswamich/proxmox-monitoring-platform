@@ -1,0 +1,82 @@
+name: CI and Security Validation
+
+on:
+  push:
+    branches:
+      - master
+      - "feature/**"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-validation:
+    name: Python Tests and Repository Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project and validation tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install bandit pip-audit
+
+      - name: Run complete offline validation
+        run: |
+          bash scripts/validate_all.sh
+
+      - name: Run Bandit security scan
+        run: |
+          bandit -r src/proxmox_mon -ll
+
+      - name: Run dependency vulnerability audit
+        run: |
+          pip-audit
+
+  prometheus-validation:
+    name: Prometheus Configuration Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Prometheus alert rules
+        run: |
+          docker run --rm --network none \
+            --entrypoint promtool \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9 \
+            check rules \
+            /repo/prometheus/rules/linux-alerts.yml \
+            /repo/prometheus/rules/windows-alerts.yml \
+            /repo/prometheus/rules/proxmox-alerts.yml \
+            /repo/config/alert_rules.yml.example \
+            /repo/staging/prometheus/alerts/linux-alerts.yml \
+            /repo/staging/prometheus/alerts/windows-alerts.yml \
+            /repo/staging/prometheus/alerts/proxmox-alerts.yml
+
+      - name: Validate staging Prometheus configuration
+        run: |
+          docker run --rm --network none \
+            --entrypoint promtool \
+            -v "$GITHUB_WORKSPACE/staging/prometheus:/etc/prometheus:ro" \
+            prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9 \
+            check config /etc/prometheus/prometheus.yml

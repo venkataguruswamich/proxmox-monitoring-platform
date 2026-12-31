@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 
 from proxmox_mon.exporter_models import ExporterTargetSpec
 from proxmox_mon.exporter_planner import plan_exporter_installation
@@ -96,6 +97,49 @@ class TestExporterPlanner(unittest.TestCase):
             ).status,
             "validation_failed",
         )
+
+    def test_wildcard_listen_address_generates_security_warning(self):
+        for address in ("0.0.0.0", "::"):
+            with self.subTest(listen_address=address):
+                profile = replace(
+                    self.profiles["linux_node_exporter"],
+                    listen_address=address,
+                )
+                plan = plan_exporter_installation(
+                    ExporterTargetSpec(
+                        target_id="vm-wildcard",
+                        os_family="linux",
+                        architecture="amd64",
+                        profile_name=profile.name,
+                    ),
+                    profile,
+                )
+                self.assertTrue(
+                    any(
+                        f"Listen address {address} binds all interfaces" in warning
+                        for warning in plan.warnings
+                    )
+                )
+
+    def test_loopback_listen_address_does_not_generate_wildcard_warning(self):
+        for address in ("127.0.0.1", "::1"):
+            with self.subTest(listen_address=address):
+                profile = replace(
+                    self.profiles["linux_node_exporter"],
+                    listen_address=address,
+                )
+                plan = plan_exporter_installation(
+                    ExporterTargetSpec(
+                        target_id="vm-loopback",
+                        os_family="linux",
+                        architecture="amd64",
+                        profile_name=profile.name,
+                    ),
+                    profile,
+                )
+                self.assertFalse(
+                    any("binds all interfaces" in warning for warning in plan.warnings)
+                )
 
 
 if __name__ == "__main__":
