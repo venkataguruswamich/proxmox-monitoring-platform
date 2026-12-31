@@ -76,7 +76,7 @@ class TestLocalStaging(unittest.TestCase):
             self.assertEqual((st_l, st_w, st_p), (200, 200, 200))
             self.assertIn("node_cpu_seconds_total", body_l)
             self.assertIn("windows_cpu_time_total", body_w)
-            self.assertIn('pve_up{id="node/STAGING-PVE-1",host_id="staging-pve-1"} 1', body_p)
+            self.assertIn('pve_up{id="node/STAGING-PVE-1"} 1', body_p)
 
             # High CPU / High Memory / Low Disk conditions
             linux_srv.mode = "high_cpu"
@@ -133,7 +133,7 @@ class TestLocalStaging(unittest.TestCase):
         )
         ds_uid = ds_yaml["datasources"][0]["uid"]
         dashboards = generate_dashboards(datasource_uid=ds_uid)
-        self.assertEqual(len(dashboards), 4)
+        self.assertEqual(len(dashboards), 6)
 
     def test_docker_compose_preflight_security_and_mounts(self):
         compose_path = REPO_ROOT / "staging" / "docker-compose.yml"

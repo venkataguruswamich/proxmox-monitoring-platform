@@ -62,7 +62,9 @@ PYTHONPATH=src python3 -m proxmox_mon.cli readiness \
   --mode offline \
   --format json
 ```
-```json
+Abbreviated output:
+
+```text
 {
   "config_path": "config/hosts.example.yaml",
   "findings": [...],

@@ -41,3 +41,10 @@ inventory/*.csv
 *.tfvars.json
 kubeconfig*
 .docker/
+
+# Stage 8 transfer files, local backups and downloads
+token*.json
+*.token
+*.bak
+*.tar.gz
+staging/**/data/

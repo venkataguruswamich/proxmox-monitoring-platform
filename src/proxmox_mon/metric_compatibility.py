@@ -131,15 +131,17 @@ _EXPORTER_SPECS: dict[str, tuple[_MetricSpec, ...]] = {
     ),
     "windows_exporter": (
         _MetricSpec("windows_cpu_time_total", required=True, required_labels=("mode",)),
+        # Canonical names from the windows_exporter 0.29.2 memory collector; the
+        # os/cs names are deprecated there and accepted only as fallbacks.
         _MetricSpec(
-            "windows_os_physical_memory_free_bytes",
+            "windows_memory_available_bytes",
             required=True,
-            supported_aliases=("windows_memory_available_bytes",),
+            supported_aliases=("windows_os_physical_memory_free_bytes",),
         ),
         _MetricSpec(
-            "windows_cs_physical_memory_bytes",
+            "windows_memory_physical_total_bytes",
             required=True,
-            supported_aliases=("windows_memory_physical_total_bytes",),
+            supported_aliases=("windows_cs_physical_memory_bytes",),
         ),
         _MetricSpec("windows_logical_disk_free_bytes", required=True, required_labels=("volume",)),
         _MetricSpec("windows_logical_disk_size_bytes", required=True, required_labels=("volume",)),
@@ -147,16 +149,21 @@ _EXPORTER_SPECS: dict[str, tuple[_MetricSpec, ...]] = {
         _MetricSpec("windows_net_bytes_sent_total", required=True),
         _MetricSpec("windows_system_system_up_time", required=True),
     ),
+    # pve-exporter itself emits only "id" (plus info labels). "host_id" is a
+    # Prometheus target label and is checked on the scraped representation only.
     "pve-exporter": (
-        _MetricSpec("pve_up", required=True, required_labels=("host_id",)),
-        _MetricSpec("pve_cpu_usage_ratio", required=True, required_labels=("host_id",)),
-        _MetricSpec("pve_cpu_usage_limit", required=False, required_labels=("host_id",)),
-        _MetricSpec("pve_memory_usage_bytes", required=True, required_labels=("host_id",)),
-        _MetricSpec("pve_memory_size_bytes", required=True, required_labels=("host_id",)),
-        _MetricSpec("pve_disk_usage_bytes", required=True, required_labels=("host_id",)),
-        _MetricSpec("pve_disk_size_bytes", required=True, required_labels=("host_id",)),
+        _MetricSpec("pve_up", required=True, required_labels=("id",)),
+        _MetricSpec("pve_cpu_usage_ratio", required=True, required_labels=("id",)),
+        _MetricSpec("pve_cpu_usage_limit", required=False, required_labels=("id",)),
+        _MetricSpec("pve_memory_usage_bytes", required=True, required_labels=("id",)),
+        _MetricSpec("pve_memory_size_bytes", required=True, required_labels=("id",)),
+        _MetricSpec("pve_disk_usage_bytes", required=True, required_labels=("id",)),
+        _MetricSpec("pve_disk_size_bytes", required=True, required_labels=("id",)),
     ),
 }
+
+# Labels added by Prometheus target configuration (file_sd), never by exporters.
+_TARGET_LABELS: tuple[str, ...] = ("host_id",)
 
 _SUPPORTED_VERSION_FAMILIES: dict[str, tuple[int, int]] = {
     "node_exporter": (1, 10),
@@ -501,8 +508,15 @@ def validate_exporter_metrics(
     *,
     version: str | None = None,
     expected_host_id: str | None = None,
+    scraped: bool = False,
 ) -> MetricCompatibilityReport:
-    """Validate synthetic Prometheus exposition text against exporter requirements."""
+    """Validate Prometheus exposition text against exporter requirements.
+
+    By default the text is what the exporter itself serves. With ``scraped=True``
+    it is the series as stored by Prometheus, which must also carry the target
+    labels (``host_id``). A ``host_id`` that is present must always match
+    ``expected_host_id``.
+    """
     norm_exporter = (exporter or "").strip().lower()
     if norm_exporter not in _EXPORTER_SPECS:
         return MetricCompatibilityReport(
@@ -626,7 +640,8 @@ def validate_exporter_metrics(
         metric_failed = False
 
         # Validate required labels exist and are non-empty on all samples.
-        for req_label in spec.required_labels:
+        required_labels = spec.required_labels + (_TARGET_LABELS if scraped else ())
+        for req_label in required_labels:
             missing_on = [
                 s for s in metric_samples if not dict(s.labels).get(req_label, "").strip()
             ]

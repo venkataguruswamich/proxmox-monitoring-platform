@@ -1,4 +1,3 @@
-import json
 import stat
 import tempfile
 import unittest
@@ -54,8 +53,8 @@ class TestTargetSync(unittest.TestCase):
             plan_apply = sync_targets(self._gen_one("192.0.2.101"), out_dir, backup_dir=bak_dir, dry_run=False)
             self.assertTrue(plan_apply.applied)
             linux_file = out_dir / "linux.json"
-            self.assertEqual(stat.S_IMODE(out_dir.stat().st_mode), 0o700)
-            self.assertEqual(stat.S_IMODE(linux_file.stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(out_dir.stat().st_mode), 0o755)
+            self.assertEqual(stat.S_IMODE(linux_file.stat().st_mode), 0o644)
 
             # Create unmanaged manual target file — must never be touched
             manual = out_dir / "manual.json"

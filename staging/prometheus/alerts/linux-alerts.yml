@@ -2,7 +2,8 @@ groups:
 - name: proxmox_linux_guest_alerts
   rules:
   - alert: LinuxInstanceDown
-    expr: up{job="proxmox-linux"} == 0
+    expr: up{job="proxmox-linux"} == 0 unless on (host_id, guest_id) label_replace(pve_up{job="proxmox-pve",id=~"qemu/.*"}
+      == 0, "guest_id", "vm-$1", "id", "qemu/(.*)")
     for: 5m
     labels:
       severity: warning
@@ -11,8 +12,8 @@ groups:
       summary: 'Linux guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id
         }})'
       description: Node Exporter target {{ $labels.instance }} on host {{ $labels.host_id
-        }} has been unreachable for more than 5m. Verify whether the VM is intentionally
-        stopped.
+        }} has been unreachable for more than 5m. Suppressed when Proxmox reports
+        the VM stopped; check the exporter service, guest firewall and network.
   - alert: LinuxHighCPUUsage
     expr: 100 - (avg by (instance, host_id, guest_id, vm_name) (rate(node_cpu_seconds_total{mode="idle",job="proxmox-linux"}[5m]))
       * 100) > 85.0

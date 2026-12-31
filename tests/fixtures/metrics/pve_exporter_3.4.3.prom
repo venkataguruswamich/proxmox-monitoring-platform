@@ -1,0 +1,70 @@
+# HELP pve_up Node/VM/CT-Status is online/running
+# TYPE pve_up gauge
+pve_up{id="node/pve-lab-01"} 1.0
+pve_up{id="qemu/101"} 1.0
+pve_up{id="qemu/102"} 0.0
+# HELP pve_disk_size_bytes Size of storage device
+# TYPE pve_disk_size_bytes gauge
+pve_disk_size_bytes{id="node/pve-lab-01"} 1.073741824e+11
+pve_disk_size_bytes{id="qemu/101"} 3.4359738368e+10
+pve_disk_size_bytes{id="qemu/102"} 6.8719476736e+10
+pve_disk_size_bytes{id="storage/pve-lab-01/local"} 1.073741824e+11
+# HELP pve_disk_usage_bytes Disk usage in bytes
+# TYPE pve_disk_usage_bytes gauge
+pve_disk_usage_bytes{id="node/pve-lab-01"} 2.147483648e+10
+pve_disk_usage_bytes{id="qemu/101"} 0.0
+pve_disk_usage_bytes{id="qemu/102"} 0.0
+pve_disk_usage_bytes{id="storage/pve-lab-01/local"} 1.073741824e+10
+# HELP pve_memory_size_bytes Size of memory
+# TYPE pve_memory_size_bytes gauge
+pve_memory_size_bytes{id="node/pve-lab-01"} 1.7179869184e+10
+pve_memory_size_bytes{id="qemu/101"} 4.294967296e+09
+pve_memory_size_bytes{id="qemu/102"} 8.589934592e+09
+# HELP pve_memory_usage_bytes Memory usage in bytes
+# TYPE pve_memory_usage_bytes gauge
+pve_memory_usage_bytes{id="node/pve-lab-01"} 4.294967296e+09
+pve_memory_usage_bytes{id="qemu/101"} 1.073741824e+09
+pve_memory_usage_bytes{id="qemu/102"} 0.0
+# HELP pve_network_transmit_bytes Number of bytes transmitted over the network
+# TYPE pve_network_transmit_bytes gauge
+pve_network_transmit_bytes{id="qemu/101"} 2000.0
+# HELP pve_network_receive_bytes Number of bytes received over the network
+# TYPE pve_network_receive_bytes gauge
+pve_network_receive_bytes{id="qemu/101"} 1000.0
+# HELP pve_disk_write_bytes Number of bytes written to storage
+# TYPE pve_disk_write_bytes gauge
+pve_disk_write_bytes{id="qemu/101"} 4000.0
+# HELP pve_disk_read_bytes Number of bytes read from storage
+# TYPE pve_disk_read_bytes gauge
+pve_disk_read_bytes{id="qemu/101"} 3000.0
+# HELP pve_cpu_usage_ratio CPU usage (value between 0.0 and pve_cpu_usage_limit)
+# TYPE pve_cpu_usage_ratio gauge
+pve_cpu_usage_ratio{id="node/pve-lab-01"} 0.25
+pve_cpu_usage_ratio{id="qemu/101"} 0.05
+pve_cpu_usage_ratio{id="qemu/102"} 0.0
+# HELP pve_cpu_usage_limit Maximum allowed CPU usage
+# TYPE pve_cpu_usage_limit gauge
+pve_cpu_usage_limit{id="node/pve-lab-01"} 8.0
+pve_cpu_usage_limit{id="qemu/101"} 2.0
+pve_cpu_usage_limit{id="qemu/102"} 4.0
+# HELP pve_uptime_seconds Number of seconds since the last boot
+# TYPE pve_uptime_seconds gauge
+pve_uptime_seconds{id="node/pve-lab-01"} 86400.0
+pve_uptime_seconds{id="qemu/101"} 3600.0
+pve_uptime_seconds{id="qemu/102"} 0.0
+# HELP pve_storage_shared Whether or not the storage is shared among cluster nodes
+# TYPE pve_storage_shared gauge
+pve_storage_shared{id="storage/pve-lab-01/local"} 0.0
+# HELP pve_guest_info VM/CT info
+# TYPE pve_guest_info gauge
+pve_guest_info{id="qemu/101",name="lab-linux-01",node="pve-lab-01",tags="",template="0",type="qemu"} 1.0
+pve_guest_info{id="qemu/102",name="lab-win-01",node="pve-lab-01",tags="",template="0",type="qemu"} 1.0
+# HELP pve_storage_info Storage info
+# TYPE pve_storage_info gauge
+pve_storage_info{id="storage/pve-lab-01/local",node="pve-lab-01",storage="local"} 1.0
+# HELP pve_node_info Node info
+# TYPE pve_node_info gauge
+pve_node_info{id="node/pve-lab-01",level="",name="pve-lab-01",nodeid="0"} 1.0
+# HELP pve_version_info Proxmox VE version info
+# TYPE pve_version_info gauge
+pve_version_info{release="9.1",repoid="synthetic",version="9.1.0"} 1.0

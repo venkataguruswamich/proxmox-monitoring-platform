@@ -1,12 +1,13 @@
 import json
 import tempfile
 import unittest
-from pathlib import Path
 
 from proxmox_mon.dashboard_generator import (
+    UID_EXPORTER_HEALTH,
     UID_INFRA_OVERVIEW,
     UID_LINUX_VMS,
     UID_NODE_OVERVIEW,
+    UID_PROMETHEUS,
     UID_WINDOWS_VMS,
     build_individual_vm_dashboard,
     generate_dashboards,
@@ -20,13 +21,13 @@ from proxmox_mon.models import DiscoveredGuest
 
 
 class TestDashboardGenerator(unittest.TestCase):
-    def test_standard_four_dashboards_and_determinism(self):
+    def test_standard_six_dashboards_and_determinism(self):
         d1 = generate_dashboards(datasource_uid="prom-custom")
         d2 = generate_dashboards(datasource_uid="prom-custom")
         uids = [d.uid for d in d1]
         self.assertEqual(
             uids,
-            [UID_INFRA_OVERVIEW, UID_NODE_OVERVIEW, UID_LINUX_VMS, UID_WINDOWS_VMS],
+            [UID_INFRA_OVERVIEW, UID_NODE_OVERVIEW, UID_LINUX_VMS, UID_WINDOWS_VMS, UID_PROMETHEUS, UID_EXPORTER_HEALTH],
         )
         self.assertEqual(
             json.dumps([d.document for d in d1], sort_keys=True),
@@ -60,7 +61,7 @@ class TestDashboardGenerator(unittest.TestCase):
             guests=[vm_old, lxc],
             include_individual_vms=True,
         )
-        self.assertEqual(len(all_d), 5)
+        self.assertEqual(len(all_d), 7)
 
         # Disabled guest excluded
         disabled = generate_dashboards(
@@ -68,7 +69,7 @@ class TestDashboardGenerator(unittest.TestCase):
             include_individual_vms=True,
             disabled_guest_keys={("exfservps1", 101)},
         )
-        self.assertEqual(len(disabled), 4)
+        self.assertEqual(len(disabled), 6)
 
     def test_validation_rejects_missing_ds_and_secret_keys(self):
         bad = {"uid": "x", "title": "X", "schemaVersion": 39, "panels": [{"id": 1, "api_token": "leak"}]}
@@ -82,7 +83,7 @@ class TestDashboardGenerator(unittest.TestCase):
     def test_write_dashboards_creates_valid_json_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = write_dashboards(generate_dashboards(), tmp)
-            self.assertEqual(len(paths), 4)
+            self.assertEqual(len(paths), 6)
             for p in paths:
                 doc = json.loads(p.read_text(encoding="utf-8"))
                 validate_dashboard_json(doc, label=p.name)

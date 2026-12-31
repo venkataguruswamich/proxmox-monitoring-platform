@@ -6,7 +6,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "Standalone Proxmox VE nodes discovered via pve-exporter. Requires canonical host_id label validation.",
       "fieldConfig": {
@@ -26,7 +26,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "count(pve_up{id=~\"node/.*\",host_id=~\"$host_id\"})",
           "legendFormat": "{{instance}}",
@@ -39,7 +39,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "Percentage of standalone Proxmox targets currently UP.",
       "fieldConfig": {
@@ -59,7 +59,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "avg(up{job=\"proxmox-pve\",host_id=~\"$host_id\"}) * 100",
           "legendFormat": "{{instance}}",
@@ -72,7 +72,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "Total QEMU virtual machines across selected hosts.",
       "fieldConfig": {
@@ -92,7 +92,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "count(pve_up{id=~\"qemu/.*\",host_id=~\"$host_id\"})",
           "legendFormat": "{{instance}}",
@@ -105,7 +105,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "Total LXC containers (summary only; no individual LXC dashboards).",
       "fieldConfig": {
@@ -125,9 +125,9 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
-          "expr": "count(pve_up{id=~\"lxc/.*\",host_id=~\"$host_id\"})",
+          "expr": "count(pve_up{id=~\"lxc/.*\",host_id=~\"$host_id\"}) or count(pve_up{id=~\"node/.*\",host_id=~\"$host_id\"}) * 0",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -138,7 +138,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "1 = running, 0 = stopped (requires pve_up metric validation).",
       "fieldConfig": {
@@ -158,9 +158,9 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
-          "expr": "sum by (id) (pve_up{id=~\"qemu/.*\",host_id=~\"$host_id\"})",
+          "expr": "sum by (host_id, id) (pve_up{id=~\"qemu/.*\",host_id=~\"$host_id\"})",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -171,7 +171,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -208,7 +208,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "pve_cpu_usage_ratio{id=~\"node/.*\",host_id=~\"$host_id\"} * 100",
           "legendFormat": "{{host_id}}",
@@ -221,7 +221,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -258,7 +258,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "(pve_memory_usage_bytes{id=~\"node/.*\",host_id=~\"$host_id\"} / pve_memory_size_bytes{id=~\"node/.*\",host_id=~\"$host_id\"}) * 100",
           "legendFormat": "{{host_id}}",
@@ -271,7 +271,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "Requires metric validation against deployed pve-exporter. Do not interpret LXC pve_disk_usage_bytes as guest FS usage.",
       "fieldConfig": {
@@ -291,7 +291,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "(pve_disk_usage_bytes{id=~\"storage/.*\",host_id=~\"$host_id\"} / pve_disk_size_bytes{id=~\"storage/.*\",host_id=~\"$host_id\"}) * 100",
           "legendFormat": "{{host_id}} {{id}}",
@@ -304,7 +304,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -324,7 +324,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "avg(up{job=~\"proxmox-(linux|windows)\",host_id=~\"$host_id\",environment=~\"$environment\"}) * 100",
           "legendFormat": "{{instance}}",
@@ -337,7 +337,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -357,9 +357,9 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
-          "expr": "avg(up{job=~\"proxmox-(pve|nodes|linux|windows)\"}) * 100",
+          "expr": "avg(up{job=~\"pve-exporter|proxmox-(pve|nodes|linux|windows)\"}) * 100",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -378,13 +378,23 @@
   "templating": {
     "list": [
       {
+        "current": {},
+        "hide": 0,
+        "label": "Data source",
+        "name": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "type": "datasource"
+      },
+      {
         "current": {
           "text": "All",
           "value": "$__all"
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "Proxmox Host",
@@ -404,7 +414,7 @@
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "Proxmox Node",
@@ -424,7 +434,7 @@
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "Environment",

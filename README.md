@@ -1,499 +1,701 @@
 # Proxmox Monitoring Platform
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![License](https://img.shields.io/badge/Status-Offline%20Validated%20%7C%20Not%20Deployed-orange)
-![CI](https://img.shields.io/badge/GitHub%20Actions-PR%20%231%E2%80%93%238%20Merged-brightgreen)
+![Status](https://img.shields.io/badge/Status-Locally%20Validated%20%7C%20Not%20Deployed-orange)
 
-A secure, modular, offline-validated monitoring readiness and automation platform for standalone **Proxmox VE** hosts, **Linux/Ubuntu/Kali** virtual machines, and **Windows** virtual machines using **Prometheus** and **Grafana**.
+Offline tooling, configuration templates, alert rules and Grafana dashboards for monitoring
+standalone **Proxmox VE** hosts and their **Linux** and **Windows** virtual machines with
+**Prometheus** and **Grafana**.
 
-> **Important Status Notice:** All development and validation completed to date is **offline and mocked**. Zero live Proxmox API calls, zero exporter deployments, and zero production Prometheus/Grafana modifications have been executed. Live infrastructure verification remains **BLOCKED** pending administrator approval of six Stage 4B prerequisites.
+> [!WARNING]
+> **Important safety notice.** This repository contains deployment examples and configuration
+> templates. Passing local validation does not establish production readiness. Deployment requires
+> infrastructure-owner approval, verified credentials, firewall review, TLS validation, and an
+> approved change window.
 
-## Project Overview
+## Contents
 
-The **Proxmox Monitoring Platform** provides a structured, security-first path from offline configuration validation to controlled, centralized infrastructure monitoring.
-
-- **What problem does it solve?** It eliminates ad-hoc, unvalidated monitoring setups, prevents accidental credential leaks or destructive API actions, catches configuration and metric incompatibilities before deployment, and maintains clear ownership boundaries for Prometheus targets and Grafana dashboards.
-- **What does it monitor (intended scope)?** Standalone Proxmox VE hosts, QEMU virtual machines (Ubuntu/Linux, Kali, Windows), host-level LXC summaries, Prometheus itself, and (optionally) Grafana. Historical project context references approximately 58 Windows/Ubuntu VMs (**not verified live**).
-- **Why Prometheus & Grafana?** Prometheus provides reliable pull-based time-series collection and PromQL alerting; Grafana provides centralized, UID-stable dashboards for infrastructure visibility.
-- **Who benefits?** Beginners learning DevOps monitoring, Linux/Proxmox administrators, DevOps/infrastructure engineers, and maintainers operating the platform.
-- **Expected outcome:** A fully validated, least-privilege, reversible monitoring stack integrating cleanly with the monitoring server (`192.168.10.23`, unverified live) and Proxmox test/production hosts (`192.168.10.6`, `192.168.10.4`, `192.168.10.5`, unverified live).
-
----
-
-## Project Progress and Completion Status
-
-### Overall Weighted Summary
-
-| Dimension | Weight | Completion | Calculation / Basis |
-| --- | ---: | ---: | --- |
-| **Development** (offline stages 0–6, 7C) | 35% | **87.5%** | 7 of 8 code stages merged (`0, 1, 2, 3, 4A, 5, 6` = 100%; `7C` = 0%) |
-| **Validation** (offline tests & security) | 20% | **90.0%** | 201 main + 7 staging tests, `validate_all.sh`, Bandit, `pip-audit`, `secret_scan.py`, CI PR #1–#8 passed; `-10%` for `gitleaks` not installed locally |
-| **Deployment** (staging + live + prod) | 35% | **16.7%** | Local staging harness validated (50%); live verification (0%); production deployment (0%) |
-| **Operational Handover** | 10% | **40.0%** | Runbooks, checklists, and admin handover drafted; live validation & legacy script audit pending |
-| **Overall Project Completion** | **100%** | **58.5%** | `(0.35 × 87.5) + (0.20 × 90.0) + (0.35 × 16.7) + (0.10 × 40.0)` |
-
-### Stage-by-Stage Evidence Table
-
-| Stage | Description | Status | Completion | Evidence |
-| --- | --- | --- | ---: | --- |
-| Stage 0 | Project foundation, security baseline, CI automation | `COMPLETED` | 100% | PRs [#1](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/1) (`d202e89`), [#2](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/2) (`786546c`) |
-| Stage 1 (1A–1F) | Offline readiness, metric compatibility, mocked API probe, staging target checks | `COMPLETED` | 100% | PR [#3](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/3) (`05e2718`), 55 Stage 1 unit tests |
-| Stage 2 | Unified offline readiness CLI (`proxmox-mon readiness`) | `COMPLETED` | 100% | PR [#4](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/4) (`56775d3`), 13 tests |
-| Stage 3 | Offline inventory audit (`proxmox-mon inventory-audit`) | `COMPLETED` | 100% | PR [#5](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/5) (`67e5747`), 10 tests |
-| Stage 4A | Controlled API pilot preflight (`proxmox-mon api-pilot-preflight`) | `COMPLETED` | 100% | PR [#6](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/6) (`c2e1ff5`), 12 tests |
-| Stage 4B | Administrative prerequisites & live pilot readiness | `BLOCKED` | 0% | All 6 prerequisites `NOT VERIFIED` ([audit](docs/stage-4b-readiness-audit.md), [checklist](docs/stage-4b-admin-prerequisites.md)) |
-| Stage 5 | Offline exporter coverage analysis (`proxmox-mon exporter-coverage`) | `COMPLETED` | 100% | PR [#7](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/7) (`53768c1`), 6 tests |
-| Stage 6 | Offline Prometheus readiness (`proxmox-mon prometheus-readiness`) | `COMPLETED` | 100% | PR [#8](https://github.com/venkataguruswamich/proxmox-monitoring-platform/pull/8) (`1399be8`), 5 tests |
-| Stage 7C | Existing Grafana/Prometheus integration pack (new dashboards & expanded alerts) | `NOT STARTED` | 0% | 4/6 intended dashboards & 10/13 planned alert concepts exist |
-| Future | Controlled live discovery & staging deployment | `NOT STARTED` | 0% | Blocked on Stage 4B prerequisites & separate approval |
-| Future | Production integration (`192.168.10.23`) | `NOT STARTED` | 0% | Requires change request, backup, and rollback approval |
-
-- **Current Blockers:** 6 unverified Stage 4B prerequisites (host identity, CA bundle, dedicated `monitoring@pve` token, least-privilege permissions, TCP `8006` ACL, change-window approval) and inaccessible legacy script `/opt/monitoring/automation/proxmox_monitor.py` (`Permission denied`).
-- **Next Milestone:** Complete offline **Stage 7C** (Prometheus Monitoring & Exporter Health dashboards, expanded alerts, integration docs) while awaiting administrator confirmation of Stage 4B prerequisites.
-- **To Reach 100%:** Finish Stage 7C, verify all 6 Stage 4B prerequisites, execute approved read-only pilot, validate real exporter metrics in staging, deploy incrementally to production with backups, and complete operational handover.
+1. [Architecture & Host Inventory](#1-architecture--host-inventory)
+2. [Step-by-Step Deployment Guide](#2-step-by-step-deployment-guide)
+3. [Step-by-Step Troubleshooting Guide](#3-step-by-step-troubleshooting-guide)
+4. [Expected Verification Outputs & Screenshot Checkpoints](#4-expected-verification-outputs--screenshot-checkpoints)
+5. [Project overview](#5-project-overview)
+6. [Repository structure](#6-repository-structure)
+7. [Project completion status](#7-project-completion-status)
+8. [System requirements](#8-system-requirements)
+9. [Development setup](#9-development-setup)
+10. [Configuration](#10-configuration)
+11. [Security](#11-security)
+12. [CLI reference](#12-cli-reference)
+13. [Development and contribution](#13-development-and-contribution)
+14. [Roadmap and pending work](#14-roadmap-and-pending-work)
 
 ---
 
-## Architecture Diagram
+## 1. Architecture & Host Inventory
 
-> **Note:** This diagram represents the **intended / proposed** architecture. It has **not** been deployed or verified live against production hosts.
+| Host | Address | Role |
+| --- | --- | --- |
+| `EXFSERGRAFANL1` (Ubuntu 24.04.5) | `192.168.10.23` | Production monitoring server |
+| Proxmox VE | `192.168.10.6` | Test node (also a production node) |
+| Proxmox VE | `192.168.10.4` | Production node |
+| Proxmox VE | `192.168.10.5` | Production node |
+
+| Component | Version | Runs as |
+| --- | --- | --- |
+| Prometheus | 3.13.7 | Docker Compose on the monitoring server |
+| Grafana | 13.4.0 | Docker Compose on the monitoring server |
+| prometheus-pve-exporter | 3.4.3 planned; this server runs a local `pve-exporter-python312:test` image (3.12.0) | Docker Compose |
+| node_exporter | 1.10.2 | systemd on Proxmox nodes and Linux guests |
+| windows_exporter | 0.29.2 | Windows service on Windows guests |
+| Python CLI `proxmox-mon` | this repository | On demand |
+
+**State on 2026-12-31:** Grafana and pve-exporter were running; **Prometheus had been stopped since
+2026-12-29 15:26 UTC**; no node has this project's exporters. Nothing from this repository is deployed.
 
 ```mermaid
 flowchart LR
-    PVE["Proxmox VE Hosts<br/>(API :8006 — planned)"] --> PVEE["pve-exporter<br/>(:9221 — planned)"]
-    PVE --> PNODE["node_exporter<br/>(:9100 — planned)"]
-    LINUX["Linux / Ubuntu / Kali VMs"] --> LNODE["node_exporter<br/>(:9100 — planned)"]
-    WIN["Windows VMs"] --> WEXP["windows_exporter<br/>(:9182 — planned)"]
-
-    PVEE --> PROM["Prometheus<br/>(:9090 — planned)"]
-    PNODE --> PROM
-    LNODE --> PROM
-    WEXP --> PROM
-    PROM -->|"Self-monitoring"| PROM
-
-    PROM --> GRAF["Grafana<br/>(:3000 — planned)"]
-    PROM --> ALERTS["Alert Rules<br/>(linux / windows / proxmox)"]
+    subgraph PVE["Proxmox VE host"]
+        API["Proxmox API :8006"]
+        HNE["node_exporter :9100<br/>(host, optional)"]
+        LVM["Linux VM<br/>node_exporter :9100"]
+        WVM["Windows VM<br/>windows_exporter :9182"]
+    end
+    subgraph MON["Monitoring server"]
+        PX["pve-exporter :9221"]
+        PROM["Prometheus :9090<br/>file_sd + alert rules"]
+        GRAF["Grafana :3000<br/>6 dashboards"]
+        CLI["proxmox-mon CLI"]
+    end
+    PX -->|"HTTPS, read-only token"| API
+    PROM -->|"/pve?module=&target="| PX
+    PROM -->|"/metrics (exporter health)"| PX
+    PROM --> HNE
+    PROM --> LVM
+    PROM --> WVM
+    GRAF -->|PromQL| PROM
+    CLI -.->|"GET-only discovery"| API
+    CLI -.->|"target files"| PROM
 ```
 
----
-
-## Technology Stack
-
-| Technology | Purpose | Required For | Version / Requirement | Documentation |
-| --- | --- | --- | --- | --- |
-| Ubuntu / Linux | Development, monitoring server, Linux VMs | All phases | Modern LTS Linux | https://ubuntu.com |
-| Python | CLI, validation, API client, readiness engine | Offline dev & testing | `>=3.11` (`pyproject.toml`) | https://www.python.org |
-| PyYAML | YAML config and rule parsing | Runtime | `>=6.0` (`requirements.txt`) | https://pyyaml.org |
-| requests | Read-only Proxmox & Grafana HTTP clients | Runtime / mocked tests | `>=2.31` (`requirements.txt`) | https://requests.readthedocs.io |
-| Prometheus | Time-series scraping and alerting | Staging & production | `v3.13.7` planned (`NOT VERIFIED` live) | https://prometheus.io/docs |
-| Grafana | Dashboards and visualization | Staging & production | `13.4.0` planned (`NOT VERIFIED` live) | https://grafana.com/docs |
-| Proxmox VE | Hypervisor platform (API `:8006`) | Target infrastructure | Verify live per host | https://pve.proxmox.com |
-| `pve-exporter` | Proxmox API metrics | Staging & production | `3.4.3` planned (`NOT VERIFIED` live) | https://github.com/prometheus-pve/prometheus_pve_exporter |
-| `node_exporter` | Linux & Proxmox host OS metrics | Staging & production | `1.10.2` pinned profile (`NOT VERIFIED` live) | https://github.com/prometheus/node_exporter |
-| `windows_exporter` | Windows VM metrics | Staging & production | `0.29.2` pinned profile (`NOT VERIFIED` live) | https://github.com/prometheus-community/windows_exporter |
-| `unittest` | Automated unit & integration tests | Offline dev & CI | Python stdlib | https://docs.python.org/3/library/unittest.html |
-| `promtool` | Prometheus config & rule validation | Validation & CI | Via Docker `prom/prometheus:v3.13.7` | https://prometheus.io/docs/prometheus/latest/command-line/promtool/ |
-| `secret_scan.py` | Portable repository secret & hygiene scan | Offline dev & CI | Included (`scripts/secret_scan.py`) | Local script |
-| Bandit | Python static security analysis | Optional / CI | Installed in security venv (`-ll`) | https://bandit.readthedocs.io |
-| `pip-audit` | Dependency vulnerability audit | Optional / CI | Installed in security venv | https://pypi.org/project/pip-audit/ |
-| Gitleaks | Git secret scanning | Optional (NOT installed locally) | `NOT RUN` locally | https://github.com/gitleaks/gitleaks |
-| Docker | Isolated staging validation & `promtool` | Staging / optional | Local container runtime | https://docs.docker.com |
-| Git & GitHub | Version control, PR review, CI | Development | Git + `gh` CLI | https://git-scm.com |
-
----
-
-## System Requirements
-
-| Environment | Minimum (Offline / Planning) | Recommended (Planning) |
-| --- | --- | --- |
-| **Development Workstation** | Ubuntu/Linux, Python 3.11+, Git, 2 GB RAM, 1 GB free disk | 4 GB+ RAM, virtual environment, Docker (for `promtool`) |
-| **Monitoring Server** *(to verify)* | 2 vCPU, 4 GB RAM, 20 GB disk (Prometheus + Grafana) | 4+ vCPU, 8–16 GB RAM, SSD sized for TSDB retention |
-| **Proxmox VE Host** *(to verify)* | Supported PVE release, HTTPS `:8006`, trusted CA cert, read-only `monitoring@pve` token | Firewall ACL restricting `:8006` to monitoring server IP |
-| **Linux / Ubuntu VM** | systemd, non-root `node_exporter` user, port `:9100` restricted | Verified SHA-256 binary, explicit collector allowlist |
-| **Windows VM** | `NT SERVICE\windows_exporter`, port `:9182` restricted | Windows Firewall & Defender enabled; explicit collectors |
-
----
-
-## How to Clone the GitHub Repository
-
-```bash
-# Clone the repository to your local workstation
-git clone https://github.com/venkataguruswamich/proxmox-monitoring-platform.git
-
-# Enter the repository directory
-cd proxmox-monitoring-platform
-
-# Verify the remote URL
-git remote -v
-
-# Check current branch and working-tree status
-git branch --show-current
-git status -sb
-
-# List local and remote branches
-git branch -a
-
-# Fetch and pull latest approved changes on master
-git fetch origin
-git checkout master
-git pull --ff-only origin master
-
-# Create a feature branch before making changes (never edit master directly)
-git checkout -b feature/your-change-name origin/master
-```
-
-- Always use `git pull --ff-only` to avoid unexpected merge commits.
-- Check `git status` before switching branches so uncommitted local work is never overwritten.
-
----
-
-## Local Installation and Development Setup
-
-```bash
-# 1. Install system prerequisites on Ubuntu/Debian
-sudo apt update
-sudo apt install -y git python3 python3-venv python3-pip
-
-# 2. Clone and enter the repository
-git clone https://github.com/venkataguruswamich/proxmox-monitoring-platform.git
-cd proxmox-monitoring-platform
-
-# 3. Create and activate a Python virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
-
-# 4. Install runtime dependencies and the package in editable mode
-pip install -r requirements.txt
-pip install -e .
-
-# 5. Verify CLI installation
-proxmox-mon --help
-# Or run without installing the package:
-PYTHONPATH=src python3 -m proxmox_mon.cli --help
-
-# 6. Run tests and offline validation
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-bash scripts/validate_all.sh
-```
-
-**Common setup issues:**
-- `proxmox-mon: command not found`: activate `.venv` or run with `PYTHONPATH=src python3 -m proxmox_mon.cli`.
-- `ModuleNotFoundError: No module named 'yaml'`: run `pip install -r requirements.txt` inside the activated virtual environment.
-- `Python version < 3.11`: install Python 3.11+ (`python3 --version`).
-
----
-
-## Project Directory Structure
-
-```text
-proxmox-monitoring-platform/
-├── config/                    # Sanitized example YAML configs (RFC 5737 IPs only)
-│   ├── alert_rules.yml.example
-│   ├── exporters.example.yaml
-│   ├── hosts.example.yaml
-│   ├── profiles.example.yaml
-│   ├── prometheus.yml.example
-│   └── pve.yml.example
-├── docs/                      # Architecture, security, Stage 0–6 & Stage 4B docs
-├── exporters/                 # Example exporter registry & SHA-256 manifest
-├── grafana/
-│   ├── dashboards/            # 4 core fleet/overview dashboard JSONs
-│   └── provisioning/          # Example datasource & dashboard provisioning YAML
-├── inventory/                 # Sanitized example inventory JSON (live exports gitignored)
-├── prometheus/
-│   ├── file_sd.example.yml    # Example file_sd config snippet
-│   └── rules/                 # 3 alert rule YAML files (10 rules total)
-├── scripts/
-│   ├── secret_scan.py         # Portable stdlib secret & hygiene scanner
-│   └── validate_all.sh        # Full offline validation suite
-├── src/proxmox_mon/           # Core Python package (CLI, clients, validators, planners)
-├── staging/                   # Isolated localhost-only staging stack, mocks & safety guard
-├── tests/                     # 201 offline unit & integration tests
-├── .env.example               # Example env-var placeholder template (no secrets)
-├── pyproject.toml             # Packaging & `proxmox-mon` entry point
-├── requirements.txt           # Core runtime deps (`PyYAML>=6.0`, `requests>=2.31`)
-└── README.md
-```
-
----
-
-## CLI Commands and Usage
-
-All 21 subcommands verified via `proxmox-mon --help`. Readiness, audit, preflight, coverage, and planning commands are **strictly offline**.
-
-| Command | Mode | Purpose |
-| --- | --- | --- |
-| `readiness` | Offline only | Unified Stage 1–2 readiness check (`--config`, `--discovery-json`, `--metric-fixture`, `--strict`, `--format text\|json`, `--output`) |
-| `inventory-audit` | Offline only | Host, guest, exporter registry, asset, and staging safety audit (`--check-assets`, `--staging-dir`) |
-| `api-pilot-preflight` | Offline only | Single-host Stage 4A safety-gate preflight (`--host-id`, `--authorize-pilot`, `--timeout`, `--retries`) |
-| `exporter-coverage` | Offline only | Exporter assignment, duplicate target, label, version, and metric gap report |
-| `prometheus-readiness` | Offline only | Validates Prometheus YAML, jobs, targets, labels, TLS/auth hygiene, `file_sd` JSON, and metric fixtures |
-| `health-check` | Offline | Validates `hosts.yaml` structure with masked summaries |
-| `validate-dashboards` | Offline | Validates Grafana dashboard JSON schema and datasource UIDs |
-| `list-managed-dashboards` | Offline | Lists dashboards tracked in the ownership registry |
-| `plan-exporter-install` | Offline / mocked | Generates deterministic install/upgrade plans (no remote execution) |
-| `validate-exporter-plan` | Offline | Validates an exported installation plan JSON |
-| `list-managed-exporters` | Offline | Lists exporters tracked in the ownership registry |
-| `rollback-exporter` | Offline | Generates a rollback plan for a managed exporter (plan-only) |
-| `add-proxmox` / `remove-proxmox` | Local file | Edits `hosts.yaml` with backup, validation, and confirmation |
-| `backup` / `rollback` | Local file | Creates and restores timestamped `0600` config backups |
-| `install-exporters` | **Disabled** | Blocked by safety policy (exits `2`) |
-| `discover` / `report` / `sync-targets` / `sync-dashboards` | `--dry-run` safe | Support live Proxmox/Grafana APIs only when explicitly invoked with valid runtime credentials *(not verified live)* |
-
-**Common offline examples:**
-
-```bash
-# Unified offline readiness report
-PYTHONPATH=src python3 -m proxmox_mon.cli readiness \
-  --config config/hosts.example.yaml --mode offline --format text
-
-# Offline inventory audit against example fixtures
-PYTHONPATH=src python3 -m proxmox_mon.cli inventory-audit \
-  --config config/hosts.example.yaml \
-  --inventory-json inventory/inventory.example.json \
-  --exporters-registry exporters/registry.example.json \
-  --staging-dir staging --check-assets --format text
-
-# Single-host API pilot preflight (strictly offline in Stage 4A)
-PYTHONPATH=src python3 -m proxmox_mon.cli api-pilot-preflight \
-  --config config/hosts.example.yaml --host-id exfservps1 --format json
-
-# Exporter coverage and Prometheus readiness
-PYTHONPATH=src python3 -m proxmox_mon.cli exporter-coverage \
-  --inventory-json inventory/inventory.example.json \
-  --exporters-registry exporters/registry.example.json --format text
-PYTHONPATH=src python3 -m proxmox_mon.cli prometheus-readiness \
-  --prometheus-config config/prometheus.yml.example --format text
-```
-
-**Standard exit codes (readiness / audit / coverage / prometheus-readiness):**
-- `0` — `PASS` (or `WARN` without `--strict`).
-- `1` — `FAIL` (or `WARN` with `--strict`, or `BLOCKED` for `api-pilot-preflight`).
-- `2` — Execution/configuration/input error (missing file, invalid YAML/JSON, symlink rejected, invalid option).
-
----
-
-## Monitoring Architecture and Exporters
-
-All versions and ports below are **planned/expected** values until verified live:
-
-- **`pve-exporter` (plan `3.4.3`, port `9221`, `/pve`):** Collects Proxmox VE API metrics (`pve_up`, `pve_cpu_usage_ratio`, `pve_memory_*`, `pve_disk_*`) using isolated per-host read-only `monitoring@pve` tokens (`verify_ssl: true`, credentials via env vars).
-- **`node_exporter` (pinned `1.10.2`, port `9100`, `/metrics`):** Collects Linux VM and Proxmox host OS metrics (CPU, memory, filesystem, disk I/O, network, load, boot time). Runs as non-root `node_exporter`.
-- **`windows_exporter` (pinned `0.29.2`, port `9182`, `/metrics`):** Collects Windows VM metrics (CPU, memory with v0.29+ alias support, logical disk, network, uptime). Runs as `NT SERVICE\windows_exporter` with an explicit collector allowlist.
-- **LXC containers:** Summarized at Proxmox host level; no individual guest exporter targets are generated.
-
----
-
-## Prometheus Configuration
-
-Reference template: [`config/prometheus.yml.example`](config/prometheus.yml.example) (uses RFC 5737 placeholders and zero secrets).
-
-- **Managed `file_sd` target files (`sync-targets`):** `linux.json`, `windows.json`, `proxmox-nodes.json` (atomic `0600` writes, `0700` dir, symlink-protected).
-- **Externally managed target file:** `pve_hosts.json`.
-- **Canonical label:** `host_id` across all jobs, alert rules, and dashboards.
-- **Validation:** `PYTHONPATH=src python3 -m proxmox_mon.cli prometheus-readiness --prometheus-config config/prometheus.yml.example` and `promtool check config` / `promtool check rules` (run automatically via Docker inside `scripts/validate_all.sh`).
-
----
-
-## Grafana Dashboards
-
-Four core dashboard JSON files currently exist under `grafana/dashboards/` (all validated offline via `proxmox-mon validate-dashboards`; **not deployed to production**):
-
-| Dashboard | File | Panels | Variables | Status |
-| --- | --- | ---: | --- | --- |
-| Proxmox Infrastructure Overview | `proxmox-infrastructure-overview.json` | 10 | `host_id`, `node_name`, `environment` | Implemented (offline) |
-| Proxmox Node Overview | `proxmox-node-overview.json` | 6 | `host_id`, `node_name` | Implemented (offline) |
-| Proxmox Linux VMs | `proxmox-linux-vms.json` | 8 | `host_id`, `vm_name`, `guest_id`, `environment` | Implemented (offline) |
-| Proxmox Windows VMs | `proxmox-windows-vms.json` | 7 | `host_id`, `vm_name`, `guest_id`, `environment` | Implemented (offline) |
-| Prometheus Monitoring | *(planned — Stage 7C)* | — | — | `PLANNED` |
-| Exporter Health | *(planned — Stage 7C)* | — | — | `PLANNED` |
-
-- Provisioning keeps `disableDeletion: true` and protects dashboard UID `10347`.
-- Datasource UID (`prometheus-main` placeholder) **must** be mapped to the real production datasource UID during approved integration — never create a duplicate datasource.
-
----
-
-## Prometheus Alert Rules
-
-Ten alert rules are currently implemented under `prometheus/rules/` and validated via `promtool check rules`:
-
-| File | Implemented Alert | Severity | Condition |
-| --- | --- | --- | --- |
-| `linux-alerts.yml` | `LinuxInstanceDown` | `warning` | `up{job="proxmox-linux"} == 0` for `5m` |
-| `linux-alerts.yml` | `LinuxHighCPUUsage` | `warning` | CPU > `85%` for `10m` |
-| `linux-alerts.yml` | `LinuxHighMemoryUsage` | `warning` | Memory > `90%` for `10m` |
-| `linux-alerts.yml` | `LinuxLowFilesystemSpace` | `warning` | Available FS < `15%` for `10m` |
-| `windows-alerts.yml` | `WindowsInstanceDown` | `warning` | `up{job="proxmox-windows"} == 0` for `5m` |
-| `windows-alerts.yml` | `WindowsHighCPUUsage` | `warning` | CPU > `85%` for `10m` |
-| `windows-alerts.yml` | `WindowsHighMemoryUsage` | `warning` | Memory > `90%` for `10m` *(confirm v0.29+ aliases)* |
-| `windows-alerts.yml` | `WindowsLowDiskSpace` | `warning` | Free disk < `15%` for `10m` |
-| `proxmox-alerts.yml` | `ProxmoxNodeExporterDown` | `critical` | `up{job="proxmox-nodes"} == 0` for `5m` |
-| `proxmox-alerts.yml` | `ProxmoxMonitoringTargetDown` | `critical` | `up{job="proxmox-pve"} == 0` for `2m` |
-
-**Planned (not yet implemented — Stage 7C):** `ProxmoxStorageHighUsage`, `PrometheusTargetMissing`, `PrometheusScrapeFailure`, `PrometheusScrapeDurationHigh`.
-
----
-
-## Deployment Guide
-
-- **A. Offline development:** Follow [Local Installation and Development Setup](#local-installation-and-development-setup). No network or infrastructure access is needed.
-- **B. Staging deployment (requires separate approval):** Uses isolated `staging/` Docker Compose configuration with `mock-exporters` and `staging/scripts/check_staging_safety.py`. Never connect staging targets to production.
-- **C. Existing monitoring integration (NOT deployed):** Intended target is `192.168.10.23` (Grafana/Prometheus) and `192.168.10.6` (Proxmox testing server) — **both unverified**. Requires completed Stage 4B prerequisites, backup, approved change window, and rollback plan before any live action.
-
----
-
-## Network and Firewall Requirements
-
-All flows below are **proposed planning references** (`NOT VERIFIED` live):
+| Flow | Path |
+| --- | --- |
+| Hypervisor metrics | Proxmox API → pve-exporter → Prometheus → Grafana |
+| Linux metrics | node_exporter → Prometheus → Grafana |
+| Windows metrics | windows_exporter → Prometheus → Grafana |
 
 | Source | Destination | Port | Purpose |
 | --- | --- | ---: | --- |
-| Prometheus | `pve-exporter` | `9221` | Proxmox API metrics |
-| Prometheus | `node_exporter` | `9100` | Linux & Proxmox host OS metrics |
-| Prometheus | `windows_exporter` | `9182` | Windows VM metrics |
-| Prometheus | Prometheus | `9090` | Self-monitoring |
-| Administrator | Grafana | `3000` | Dashboard access |
-| Monitoring host (`192.168.10.23`*) | Proxmox API | `8006` | Read-only API access |
+| Prometheus | pve-exporter | 9221 | Proxmox metrics and exporter health |
+| pve-exporter, CLI | Proxmox API | 8006 | Read-only API (HTTPS) |
+| Prometheus | Linux VMs, Proxmox hosts | 9100 | OS metrics |
+| Prometheus | Windows VMs | 9182 | OS metrics |
+| Administrator | Grafana / Prometheus | 3000 / 9090 | UI |
 
-*\*Unverified historical reference. Restrict all exporter and API ports strictly to approved source IPs; never expose exporters publicly or store secrets in Git.*
+**Security boundaries:** API tokens exist only on the monitoring server; exporter ports accept
+connections from the Prometheus server only. Details, label model and alert design:
+[docs/architecture.md](docs/architecture.md).
 
----
+## 2. Step-by-Step Deployment Guide
 
-## Security Best Practices
+> None of the remote commands below has been run by this project. Each needs a change window.
 
-- **Read-only Proxmox access:** `ProxmoxClient` enforces `GET`-only requests, `allow_redirects=False`, default TLS verification, bounded retries (never retrying `401`/`403`), and strict endpoint/node validation.
-- **Secret redaction:** `SecretRedactingFilter` scrubs tokens, passwords, and `PVEAPIToken` headers across JSON logs, text logs, and reports.
-- **File safety:** Atomic writes (`0600`), private backup dirs (`0700`), `fcntl.flock` registry locking, and symlink rejection (`ensure_not_symlink`).
-- **Staging safety:** `staging/scripts/check_staging_safety.py` enforces authoritative `FORBIDDEN_PRODUCTION_IPS` using exact `ipaddress` matching.
-- **Automated scanning:** `scripts/secret_scan.py`, Bandit (`-ll`), and `pip-audit`. (`gitleaks` is recommended locally when installed.)
+### 2.1 Prerequisites
 
----
-
-## Testing and Validation
+On the machine you work from:
 
 ```bash
-# Full offline validation suite
-bash scripts/validate_all.sh
-
-# Individual test & security checks
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-PYTHONPATH=src python3 -m unittest discover -s staging/tests -v
-python3 scripts/secret_scan.py
-git diff --check
+sudo apt-get install -y git python3 python3-venv curl openssl openssh-client
+docker version && docker compose version
 ```
 
-**Latest Verified Offline Audit Results (on `1399be8` / `feature/stage-6-prometheus-integration`):**
+**Proxmox read-only API token** (on each node, as root). Stage 8 does this with a script on
+`192.168.10.6`; for other nodes:
 
-| Check | Status | Result |
+```bash
+pveum user add pmp-monitor@pve --comment "monitoring (read-only)"
+pveum acl modify / --users pmp-monitor@pve --roles PVEAuditor
+pveum user token add pmp-monitor@pve exporter --privsep 1      # the secret is shown ONCE
+pveum acl modify / --tokens 'pmp-monitor@pve!exporter' --roles PVEAuditor
+```
+
+**Ports**
+
+| From | To | TCP port | Purpose |
+| --- | --- | --- | --- |
+| `192.168.10.23` | each Proxmox node | 8006 | PVE API |
+| `192.168.10.23` | Proxmox nodes, Linux guests | 9100 | node_exporter |
+| `192.168.10.23` | Windows guests | 9182 | windows_exporter |
+| Admin workstations | `192.168.10.23` | 3000, 9090 | Grafana, Prometheus |
+| Admin / monitoring | nodes and guests | 22 | SSH for installation |
+
+On a Linux guest that already uses UFW:
+
+```bash
+sudo ufw allow from 192.168.10.23 to any port 9100 proto tcp
+sudo ufw status numbered
+```
+
+Do not enable a firewall that is currently off without first allowing SSH. Ports published by
+Docker (3000, 9090) **bypass UFW**: restrict who can reach them on the network, or keep them bound
+to a management address. Prometheus has no login.
+
+### 2.2 Local Validation & Isolated Testing
+
+```bash
+git clone https://github.com/venkataguruswamich/proxmox-monitoring-platform.git
+cd proxmox-monitoring-platform
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e . && pip install ruff bandit pip-audit
+bash scripts/validate_all.sh      # promtool config/rules/tests, JSON, YAML, unit tests
+ruff check src tests staging scripts
+```
+
+`validate_all.sh` needs `promtool` or a local `prom/prometheus:v3.13.7` image; otherwise it says
+that it skipped those checks.
+
+Isolated test stack (containers with no network; removes itself):
+
+```bash
+docker pull prom/prometheus:v3.13.7 && docker pull grafana/grafana:13.4.0 && docker pull python:3.12-slim
+python3 -m venv /tmp/pve-venv && /tmp/pve-venv/bin/pip install prometheus-pve-exporter==3.4.3
+curl -fLO https://github.com/prometheus/alertmanager/releases/download/v0.28.1/alertmanager-0.28.1.linux-amd64.tar.gz
+mkdir -p /tmp/am && tar xzf alertmanager-0.28.1.linux-amd64.tar.gz -C /tmp/am --strip-components=1
+PVE_EXPORTER_SITE=/tmp/pve-venv/lib/python3.12/site-packages ALERTMANAGER_DIR=/tmp/am \
+  python3 tests/integration/run_isolated.py        # ends with: 27/27 checks passed
+```
+
+### 2.3 Stage 8 — Test Deployment (`192.168.10.6`)
+
+Full plan and exit criteria: [docs/stage-8-plan.md](docs/stage-8-plan.md). Run from the repository
+root on `192.168.10.23`.
+
+```bash
+# One-time: a dedicated key (remove it from the node and delete it after Stage 8)
+ssh-keygen -t ed25519 -f ~/.ssh/pmp_stage8 -N '' -C pmp-stage8
+ssh-copy-id -i ~/.ssh/pmp_stage8.pub root@192.168.10.6     # asks for the node's root password
+
+NODE=root@192.168.10.6; OPT="-i $HOME/.ssh/pmp_stage8 -o IdentitiesOnly=yes"
+W=$(mktemp -d); V=1.10.2
+curl -fL -o "$W/node_exporter.tar.gz" \
+  https://github.com/prometheus/node_exporter/releases/download/v$V/node_exporter-$V.linux-amd64.tar.gz
+
+ssh $OPT $NODE 'pveversion; cat /proc/loadavg; free -m; ss -ltn "sport = :9100"'   # baseline
+R=$(ssh $OPT $NODE 'mktemp -d /root/pmp.XXXXXX')
+scp $OPT scripts/stage8/pve_node.sh "$W/node_exporter.tar.gz" $NODE:$R/
+ssh $OPT $NODE "bash $R/pve_node.sh plan"                       # changes nothing
+ssh $OPT $NODE "bash $R/pve_node.sh apply $R/node_exporter.tar.gz"
+ssh $OPT $NODE "bash $R/pve_node.sh verify"
+
+scp $OPT $NODE:/var/lib/pmp-stage8/token.json "$W/token.json" && chmod 600 "$W/token.json"
+scp $OPT $NODE:/etc/pve/pve-root-ca.pem "$W/ca.pem"
+bash scripts/stage8/verify_live.sh "$W/token.json" "$W/ca.pem"  # temporary containers
+```
+
+Roll back:
+
+```bash
+ssh $OPT $NODE "bash $R/pve_node.sh rollback && rm -rf $R"
+rm -rf "$W"
+```
+
+### 2.4 Stage 10 — Production Deployment (`192.168.10.23`)
+
+This **updates the existing Compose stack** in `/opt/monitoring`; it does not install a second one.
+The service names `prometheus`, `grafana` and `pve-exporter` match the running containers; the
+contents of the Compose files have not been reviewed, so read each output before continuing.
+
+**Step 1: look first.** Find out why Prometheus was stopped before starting it.
+
+```bash
+cd /opt/monitoring
+ls; sudo docker compose config --services; sudo docker compose ps -a
+sudo docker logs --tail 50 prometheus
+ls compose.override.yml docker-compose.override.yml 2>/dev/null   # if one exists, MERGE, do not copy over it
+```
+
+**Step 2: back up** (configuration contains the API token, so keep it root-only).
+
+```bash
+B=/var/backups/pmp-$(date +%Y%m%dT%H%M%SZ); sudo install -d -m 700 $B
+sudo tar czf $B/config.tgz -C /opt monitoring
+sudo docker compose stop grafana
+for v in prometheus_data grafana_data; do
+  sudo docker run --rm --network none --user root -v monitoring_$v:/data:ro -v $B:/backup \
+    --entrypoint tar prom/prometheus:v3.13.7 czf /backup/$v.tgz -C /data .
+done
+sudo docker compose start grafana
+echo "$B"
+```
+
+**Step 3: stage the files.** `REPO` is your checkout.
+
+```bash
+REPO=$HOME/proxmox-monitoring-platform; P=/opt/monitoring/pmp
+sudo install -d -m 755 $P $P/rules $P/targets $P/dashboards
+sudo install -m 644 $REPO/prometheus/rules/*.yml $P/rules/
+sudo install -m 644 $REPO/grafana/dashboards/*.json $P/dashboards/
+sudo install -m 644 $REPO/deploy/grafana-dashboards.yml $P/
+sudo install -m 644 $REPO/deploy/*.json $P/targets/
+sudo cp -n $REPO/deploy/compose.override.yml /opt/monitoring/compose.override.yml
+```
+
+Edit `$P/targets/*.json`: set real `host_id` values, set `exporter_module` to a module name that
+exists in `proxmox-exporter/pve.yml`, and list only nodes that already have node_exporter.
+Each new node needs its token in that `pve.yml` (mode 0600, owned by the exporter's user) and the
+same CA trust. Guest targets go into `linux.json` / `windows.json` (or use
+`proxmox-mon sync-targets --output-dir`).
+
+**Step 4: merge the Prometheus configuration.** Edit `/opt/monitoring/prometheus/prometheus.yml`
+and add `rule_files` and the scrape jobs from
+[`config/prometheus.yml.example`](config/prometheus.yml.example). Keep existing jobs. Then
+validate **before** starting:
+
+```bash
+cd /opt/monitoring
+sudo docker compose config -q
+sudo docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+```
+
+**Step 5: start and check.**
+
+```bash
+sudo docker compose up -d
+sudo docker compose ps
+curl -s http://192.168.10.23:9090/-/healthy
+curl -s http://192.168.10.23:3000/api/health
+curl -s 'http://192.168.10.23:9090/api/v1/query?query=up' | python3 -m json.tool
+```
+
+**Step 6: node exporters.** Each further node and each Linux guest gets node_exporter as a systemd
+service. For a Proxmox node, repeat 2.3 with `NODE_IP=<node ip>` set on the `pve_node.sh` commands.
+For guests and Windows, see
+[docs/deployment-guide.md](docs/deployment-guide.md#phase-c--linux-exporters).
+
+**Self-monitoring of `EXFSERGRAFANL1`:** install node_exporter the same way as on a Linux guest,
+listening on `192.168.10.23:9100`, and add it to `targets/linux.json` with
+`host_id` and `guest_id` labels of your choice.
+
+**Rollback**
+
+```bash
+cd /opt/monitoring
+sudo rm compose.override.yml             # only if you created it in step 3
+sudo tar xzf $B/config.tgz -C /opt        # restores the previous configuration
+sudo docker compose up -d
+sudo docker compose stop prometheus       # only if you want it stopped, as before the change
+```
+
+To restore data as well, stop the service, empty its volume and unpack the matching `*.tgz` into it.
+
+## 3. Step-by-Step Troubleshooting Guide
+
+Run on `192.168.10.23` in `/opt/monitoring`. Read before restarting anything. More cases:
+[docs/troubleshooting.md](docs/troubleshooting.md).
+
+### Target `DOWN` or `context deadline exceeded`
+
+**Root cause:** exporter stopped, wrong address, firewall, or a scrape slower than `scrape_timeout`.
+
+```bash
+curl -s 'http://192.168.10.23:9090/api/v1/targets?state=active' | python3 -c 'import sys,json
+for t in json.load(sys.stdin)["data"]["activeTargets"]:
+    if t["health"]!="up": print(t["labels"]["job"], t["scrapeUrl"], t["lastError"])'
+curl -sS -m 10 -o /dev/null -w '%{http_code} %{time_total}s\n' http://<TARGET_IP>:9100/metrics
+```
+
+| curl result | Fix |
+| --- | --- |
+| `Connection refused` | On the target: `sudo systemctl status pmp-node-exporter` (guests: `node_exporter`), then `sudo ss -ltnp 'sport = :9100'` |
+| Timeout | Firewall: `sudo ufw status` or `pve-firewall status`; allow `192.168.10.23`. For the node unit check `IPAddressAllow` with `systemctl cat pmp-node-exporter` |
+| `200` but slower than 10s | Raise `scrape_timeout` for that job (not above `scrape_interval`), then reload |
+
+### PVE Exporter `401 Unauthorized` or missing VM/LXC metrics
+
+**Root cause:** wrong token, privilege-separated token without its own ACL, or `cluster: ["0"]`.
+
+```bash
+sudo docker logs --tail 50 pve-exporter
+# on the Proxmox node
+pveum user token list pmp-monitor@pve
+pveum user token permissions pmp-monitor@pve exporter     # must list VM.Audit, Sys.Audit, Datastore.Audit
+pveum acl modify / --tokens 'pmp-monitor@pve!exporter' --roles PVEAuditor
+pveum acl modify / --users pmp-monitor@pve --roles PVEAuditor
+```
+
+In `pve.yml`, `user`, `token_name` and `token_value` must be literal values (`${VAR}` is not
+expanded). In the scrape job use `cluster: ["1"]` and `node: ["1"]`; `cluster: ["0"]` removes
+`pve_up`, CPU, memory and storage. A certificate error means the CA file is missing: keep
+`verify_ssl: true` and mount the node's `pve-root-ca.pem`. Then
+`sudo docker compose restart pve-exporter`. VMs have guest-level metrics only if their own exporter
+is installed; LXC containers are reported through the PVE API only.
+
+### Grafana shows `No Data`, or datasource UID mismatch
+
+**Root cause:** wrong datasource selected, Prometheus down, or the labels do not match the filters.
+
+```bash
+sudo docker compose ps prometheus
+curl -s 'http://192.168.10.23:9090/api/v1/query?query=pve_up' | head -c 400; echo
+curl -s -u admin http://192.168.10.23:3000/api/datasources      # asks for the password
+```
+
+Fix: pick the Prometheus datasource in the dashboard's **Data source** selector (no fixed UID is
+needed). If the datasource test fails, its URL must be `http://prometheus:9090`, not `localhost`.
+If `pve_up` has no `host_id` label, add `labels` to `pve_hosts.json`. A panel on LXC or failures
+can legitimately read `0`.
+
+### A service fails to start
+
+```bash
+sudo journalctl -u pmp-node-exporter -n 50 --no-pager     # exporters (systemd)
+sudo journalctl -u docker -n 50 --no-pager                # Docker itself
+sudo docker compose ps -a; sudo docker compose logs --tail 50 prometheus
+```
+
+| Message | Fix |
+| --- | --- |
+| `bind: address already in use` | `sudo ss -ltnp 'sport = :9100'`; stop the other listener or change the port |
+| `permission denied` on a file | Files under `pmp/` must be `0644`, directories `0755` |
+| `error loading config` | Run the `promtool check config` command from step 4 |
+
+### High disk usage, retention or WAL corruption
+
+```bash
+df -h /; sudo docker system df -v | grep -E 'prometheus_data|grafana_data'
+sudo docker inspect prometheus --format '{{json .Config.Cmd}}'     # current flags
+```
+
+**Retention:** add these to the Prometheus `command` in the Compose file, keeping its existing
+flags, then `sudo docker compose up -d prometheus`:
+
+```yaml
+- --storage.tsdb.retention.time=30d
+- --storage.tsdb.retention.size=40GB
+```
+
+**WAL corruption** (logs show `corruption` or `invalid record` and Prometheus will not start). Moving
+the WAL **loses the most recent samples (roughly the last 2 to 3 hours)**, so back up first:
+
+```bash
+sudo docker compose stop prometheus
+sudo docker run --rm --network none --user root -v monitoring_prometheus_data:/data \
+  --entrypoint sh prom/prometheus:v3.13.7 -c 'mv /data/wal /data/wal.corrupt.$(date +%s)'
+sudo docker compose start prometheus
+```
+
+## 4. Expected Verification Outputs & Screenshot Checkpoints
+
+`promtool check config` (captured from the shipped example):
+
+```text
+$ promtool check config prometheus.yml
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 4 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/rules/linux-alerts.yml
+  SUCCESS: 4 rules found
+
+Checking /etc/prometheus/rules/windows-alerts.yml
+  SUCCESS: 4 rules found
+
+Checking /etc/prometheus/rules/proxmox-alerts.yml
+  SUCCESS: 8 rules found
+
+Checking /etc/prometheus/rules/monitoring-alerts.yml
+  SUCCESS: 3 rules found
+```
+
+Health endpoints:
+
+```text
+$ curl -s http://192.168.10.23:9090/-/healthy
+Prometheus Server is Healthy.
+$ curl -s http://192.168.10.23:3000/api/health
+{ "database": "ok", "version": "13.4.0", ... }
+```
+
+`localhost:9090` works only inside the container, because the port is published on `192.168.10.23`:
+
+```text
+$ sudo docker compose exec prometheus wget -qO- http://localhost:9090/-/healthy
+Prometheus Server is Healthy.
+```
+
+`systemctl status` (illustrative; PID, memory and times will differ):
+
+```text
+$ systemctl status pmp-node-exporter
+● pmp-node-exporter.service - Proxmox monitoring platform node_exporter 1.10.2
+     Loaded: loaded (/etc/systemd/system/pmp-node-exporter.service; enabled; ...)
+     Active: active (running) since ...
+```
+
+Stage 8 script output (from the offline test; live counts will differ):
+
+```text
+PASS pve scrape up
+PASS node scrape up
+PASS host metrics
+PASS node seen by PVE API
+PASS VM metrics
+```
+
+### Screenshots to capture as proof
+
+- [ ] Prometheus `http://192.168.10.23:9090/targets`: every target `UP`
+- [ ] Prometheus `/rules`: 19 rules in healthy state
+- [ ] Prometheus `/alerts`: rules listed; any firing alert explained
+- [ ] Grafana **Connections → Data sources → Test**: success
+- [ ] Grafana **Proxmox Infrastructure Overview**: panels populated for every node
+- [ ] Grafana **Node Overview**, **Linux VMs**, **Windows VMs** with a real host selected
+- [ ] Grafana **Prometheus Monitoring** and **Exporter Health**
+
+Alerts notify nobody until Alertmanager is deployed
+([example routing](config/alertmanager.yml.example)).
+
+## 5. Project overview
+
+**What it does.** Helps you plan and check a monitoring stack before touching infrastructure:
+validates configuration, generates Prometheus target files and Grafana dashboards, ships alert
+rules, and checks exporter metric compatibility.
+
+**Why.** Hand-built monitoring drifts, leaks credentials, and fails quietly (for example a
+single wrong scrape parameter can remove every Proxmox metric). The checks here catch that offline.
+
+**Capabilities**
+
+- Read-only (GET-only) Proxmox API client and guest discovery.
+- File-based service discovery generation (`sync-targets`).
+- 19 alert rules and 6 dashboards, generated from code and tested.
+- Offline readiness, audit, coverage and pilot-preflight reports.
+- Exporter install and rollback **planning** (remote installation is deliberately disabled).
+
+**Technology:** Python 3.11+, PyYAML, requests, Prometheus, Grafana, pve-exporter, node_exporter,
+windows_exporter.
+
+**Scope:** standalone (non-clustered) Proxmox VE hosts, QEMU VMs with per-guest monitoring, LXC
+containers summarised at host level only. Out of scope: log collection,
+clustered Proxmox, automated remote installation.
+
+**Feature states**
+
+| State | What is in it |
+| --- | --- |
+| Implemented and tested locally | CLI, generators, alert rules, dashboards, validators, isolated end-to-end test |
+| Implemented, never run against live systems | `discover`, `report`, `sync-targets`, `sync-dashboards` |
+| Planned | Live read-only pilot, staging with real exporters, production integration |
+| **Deployed** | **Nothing** |
+
+## 6. Repository structure
+
+| Path | Purpose | Notable contents |
 | --- | --- | --- |
-| `scripts/validate_all.sh` | **PASS** | All 8 offline stages completed |
-| Main test suite (`tests/`) | **PASS** | 201 tests OK |
-| Staging test suite (`staging/tests/`) | **PASS** | 7 tests OK |
-| `scripts/secret_scan.py` | **PASS** | 158 files scanned, 0 findings |
-| `promtool` (via Docker) | **PASS** | All rule files & staging `prometheus.yml` valid |
-| Bandit (`-r src/proxmox_mon -ll`) | **PASS** | 0 High, 0 Medium (2 pre-existing Low outside `-ll`) |
-| `pip-audit -r requirements.txt` | **PASS** | 0 known vulnerabilities |
-| Gitleaks | **NOT RUN** | Binary not installed in local environment |
-| `git diff --check` | **PASS** | Clean |
+| `src/proxmox_mon/` | Python package | `cli.py`, `proxmox_client.py`, `target_generator.py`, `alert_rules.py`, `dashboard_generator.py`, `metric_compatibility.py` |
+| `config/` | Example configuration | hosts, profiles, pve-exporter, Prometheus, exporter profiles, all-in-one alert file |
+| `prometheus/` | Prometheus assets | `rules/` (generated, 4 files), `file_sd.example.yml`, `pve_hosts.example.json` |
+| `grafana/` | Grafana assets | `dashboards/` (generated, 6 files), `provisioning/` examples |
+| `staging/` | Localhost-only Compose stack | mock exporters, safety guard, its own tests |
+| `tests/` | Tests | unit tests, `fixtures/metrics/`, `prometheus/alerts_test.yml`, `integration/` |
+| `scripts/` | Tooling | `validate_all.sh`, `secret_scan.py` |
+| `inventory/`, `exporters/` | Sanitised example data | inventory JSON, exporter registry, checksum format |
+| `docs/` | Guides and stage history | see [links](#documentation) |
 
----
+**Generated outputs** (gitignored): `targets/`, `backups/`, `reports/`, `*/registry.json`.
+**Generated and committed:** `prometheus/rules/`, `staging/prometheus/alerts/`,
+`config/alert_rules.yml.example`, `grafana/dashboards/`. Tests fail if they differ from the generators.
 
-## Troubleshooting Guide
+## 7. Project completion status
 
-- **Git — wrong branch or uncommitted changes:** Run `git status -sb` and `git branch -a`. Never run `git reset --hard` or `git clean -fd` without backing up local work.
-- **Python — `ModuleNotFoundError` / CLI not found:** Activate `.venv`, reinstall with `pip install -r requirements.txt`, or prepend `PYTHONPATH=src`.
-- **Proxmox — TLS / `401` / `403` / redirect:** Verify CA bundle path (absolute, non-symlink, regular file), confirm `monitoring@pve` token expiry & read-only roles, and inspect `proxmox-mon api-pilot-preflight`.
-- **Exporters — connection refused / missing metrics:** Confirm exporter service state, listening port (`9100`/`9182`/`9221`), firewall ACLs, and validate raw output with `metric_compatibility.py`.
-- **Prometheus — target `DOWN` / invalid YAML:** Run `proxmox-mon prometheus-readiness` and `promtool check config` before reloading during an approved window.
-- **Grafana — no data / import error:** Confirm real Prometheus datasource UID matches dashboard references and verify `proxmox-mon validate-dashboards`.
+Calculated 2026-12-31 on branch `feature/complete-defect-remediation` (uncommitted).
 
----
+| Area | Status | Evidence | Remaining work |
+| --- | --- | --- | --- |
+| Foundation | Done | Stage 0, CI workflow | — |
+| Readiness CLI | Done (offline) | Stages 1–2, unit tests | Live checks |
+| Inventory audit | Done (offline) | Stage 3 | Real inventory |
+| API pilot preflight | Offline only | Stage 4A | Live pilot (Stage 4B blocked) |
+| Exporter coverage | Done (offline) | Stage 5 | Real exporter data |
+| Prometheus readiness | Done (offline) | Stage 6 | Existing production config review |
+| Defect remediation | Done locally | 3 defects, 5 gaps, regression tests | Review and merge; CI not yet run |
+| Alert rules | Done locally | 19 rules, `promtool` unit tests | Deploy Alertmanager with real receivers; live tuning |
+| Grafana dashboards | Done locally | 6 load in an isolated Grafana 13.4.0 | Visual check against real data |
+| Documentation | Written | This README and `docs/` | Verify deployment steps on hardware |
+| Local integration | Done | [27/27 isolated checks](docs/validation-report.md) | Mock guest exporters only |
+| Test Proxmox deployment | **Blocked** | [Plan](docs/stage-8-plan.md), approved | SSH access to the node |
+| Production deployment | **Not started** | — | All of the above |
 
-## Backup and Rollback
+| Dimension | Weight | Done / total | Completion |
+| --- | ---: | ---: | ---: |
+| Development | 35% | 22 / 23 | 95.7% |
+| Testing | 20% | 12 / 17 | 70.6% |
+| Documentation | 15% | 25 / 26 | 96.2% |
+| Deployment readiness | 30% | 0 / 10 | 0.0% |
+| **Overall** | 100% | weighted sum | **62.0%** |
 
-- **Local config files:** `proxmox-mon backup --file config/hosts.yaml` creates `0600` timestamped backups in `backups/`; restore with `proxmox-mon rollback --target config/hosts.yaml`.
-- **Prometheus targets:** `sync-targets` backs up managed JSON files before updating; restore from `backups/` and reload only during an approved change window.
-- **Grafana dashboards:** Protected UID `10347` is never overwritten; managed dashboards are backed up prior to updates.
-- **Exporters:** `proxmox-mon rollback-exporter` emits a validated rollback plan (plan-only).
-- **Stage 4B live pilot:** Stop the probe and unset ephemeral token environment variables (zero Proxmox mutations occur).
+The item lists behind each denominator are in [docs/project-status.md](docs/project-status.md).
+The weights are a project judgement, not a standard.
 
----
+## 8. System requirements
 
-## Project Roadmap and Pending Work
+"Tested" means exercised locally with synthetic data. **Nothing is verified on live systems.**
 
-1. **Completed & merged:** Stages 0, 1 (1A–1F), 2, 3, 4A, 5, and 6 (PRs #1–#8).
-2. **Next offline milestone:** Stage 7C — Prometheus Monitoring & Exporter Health dashboards, expanded alert rules, and isolated integration pack.
-3. **Blocked:** Stage 4B — awaiting administrator confirmation of 6 prerequisites.
-4. **Future (requires separate approval):** Read-only discovery on `192.168.10.6`, exporter staging validation, existing monitoring integration (`192.168.10.23`), incremental production rollout, live alert verification, and operational handover.
+| Component | Version | Basis |
+| --- | --- | --- |
+| Development OS | Ubuntu/Linux (the CLI uses `fcntl`; Windows is not supported) | Tested on Linux |
+| Python | 3.11+ (CI uses 3.12) | `pyproject.toml`; tested on 3.12.3 |
+| Prometheus | 3.13.7 | Tested (container) |
+| Grafana | 13.4.0 | Dashboard import tested (container) |
+| Proxmox VE | 9.1.x expected | **Unverified** |
+| prometheus-pve-exporter | 3.4.3 pinned | Tested against a fake API. A 3.12.0 image also exists on the development host; which one production runs is **unverified** |
+| node_exporter | 1.10.2 pinned | Metric names only; **unverified** |
+| windows_exporter | 0.29.2 pinned | Metric names checked against its source; **unverified** on Windows |
+| Windows guests | A release supported by windows_exporter 0.29.2 | **Unverified** |
 
----
+**Ports:** see [Prerequisites](#21-prerequisites).
+**Permissions:** a Proxmox token with the `PVEAuditor` role (or equivalent read-only set); local
+root only for installing services.
+**Hardware (planning estimate, unmeasured):** development 2 GB RAM; monitoring server 4 vCPU,
+8 GB RAM, SSD sized to your retention.
 
-## Contribution Guide
+## 9. Development setup
 
-1. Fork or clone the repository and branch from `origin/master` (`feature/<name>`).
-2. Keep changes minimal, secure, offline-testable, and free of real IPs or credentials (use RFC 5737 documentation IPs).
-3. Add unit tests under `tests/` and run `bash scripts/validate_all.sh` plus `git diff --check`.
-4. Open a pull request against `master`; wait for CI checks (`CI and Security Validation`) and review approval before merging.
+```bash
+python3 --version                      # 1. must be 3.11 or newer
+python3 -m venv .venv                  # 2. create a virtual environment
+source .venv/bin/activate              # 3. activate it
+pip install -r requirements.txt        # 4. runtime dependencies
+pip install -e .                       #    and the proxmox-mon command
+pip install bandit pip-audit           # 5. development tools (as CI does)
 
----
+# 6. check example configuration
+proxmox-mon --config config/hosts.example.yaml health-check
+proxmox-mon prometheus-readiness --prometheus-config config/prometheus.yml.example
 
-## Documentation References
+# 7. unit and integration tests
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 -m unittest discover -s staging/tests -v
 
-- [Project Status & Completion Report](docs/project-status.md)
-- [Installation Guide](docs/installation-guide.md)
-- [Deployment Guide](docs/deployment-guide.md)
-- [Troubleshooting Guide](docs/troubleshooting-guide.md)
-- [Security Guide](docs/security-guide.md)
-- [Rollback Guide](docs/rollback-guide.md)
-- [Project Roadmap](docs/project-roadmap.md)
-- [Stage 1 Final Review](docs/stage-1-final-review.md)
-- [Stage 2 Unified Readiness CLI](docs/stage-2-unified-readiness.md)
-- [Stage 3 Inventory Audit](docs/stage-3-inventory-audit.md)
-- [Stage 4A API Pilot Preparation](docs/stage-4a-api-pilot-preparation.md)
-- [Stage 4B Readiness Audit (`BLOCKED`)](docs/stage-4b-readiness-audit.md)
-- [Stage 4B Administrator Prerequisites](docs/stage-4b-admin-prerequisites.md)
-- [Stage 5 Exporter Coverage](docs/stage-5-exporter-coverage.md)
-- [Stage 6 Prometheus Integration](docs/stage-6-prometheus-integration.md)
-- [Metric Compatibility Matrix](docs/metric-compatibility-matrix.md)
-- [Architecture](docs/architecture.md) · [Security Design](docs/security-design.md) · [Staged Rollout Plan](docs/staged-rollout-plan.md) · [Local Staging Guide](staging/README.md)
+bash scripts/validate_all.sh           # 8-9. full offline validation
+proxmox-mon --help                     # 10. CLI help
 
----
----
+# 11. readiness checks against local fixtures
+proxmox-mon prometheus-readiness --prometheus-config config/prometheus.yml.example \
+  --metric-fixture pve-lab-01:pve-exporter=tests/fixtures/metrics/pve_exporter_3.4.3.prom
+```
 
-## Table of Contents
+`validate_all.sh` uses a local `promtool`, or a locally present `prom/prometheus:v3.13.7` image
+with `--network none`. It **skips** the Prometheus checks, and says so, if neither exists.
 
-1. [Project Overview](#project-overview)
-2. [Project Progress and Completion Status](#project-progress-and-completion-status)
-3. [Architecture Diagram](#architecture-diagram)
-4. [Technology Stack](#technology-stack)
-5. [System Requirements](#system-requirements)
-6. [How to Clone the GitHub Repository](#how-to-clone-the-github-repository)
-7. [Local Installation and Development Setup](#local-installation-and-development-setup)
-8. [Project Directory Structure](#project-directory-structure)
-9. [CLI Commands and Usage](#cli-commands-and-usage)
-10. [Monitoring Architecture and Exporters](#monitoring-architecture-and-exporters)
-11. [Prometheus Configuration](#prometheus-configuration)
-12. [Grafana Dashboards](#grafana-dashboards)
-13. [Prometheus Alert Rules](#prometheus-alert-rules)
-14. [Deployment Guide](#deployment-guide)
-15. [Network and Firewall Requirements](#network-and-firewall-requirements)
-16. [Security Best Practices](#security-best-practices)
-17. [Testing and Validation](#testing-and-validation)
-18. [Troubleshooting Guide](#troubleshooting-guide)
-19. [Backup and Rollback](#backup-and-rollback)
-20. [Project Roadmap and Pending Work](#project-roadmap-and-pending-work)
-21. [Contribution Guide](#contribution-guide)
-22. [Documentation References](#documentation-references)
-23. [Disclaimer and Authorization Requirements](#disclaimer-and-authorization-requirements)
+The isolated end-to-end test (containers with no network, no pulls) is described in
+[docs/validation-report.md](docs/validation-report.md#reproducing-the-isolated-end-to-end-test).
 
----
+## 10. Configuration
 
-## License and Ownership
+All IP addresses in this repository's examples (`192.0.2.x`) are **placeholders**.
 
-No `LICENSE` file is currently present in this repository. Licensing terms and distribution permissions require confirmation by the repository owner.
+| File | Purpose | You must change | Validate with |
+| --- | --- | --- | --- |
+| `config/hosts.example.yaml` | Proxmox host registry | addresses, host IDs, token env names | `proxmox-mon --config config/hosts.yaml health-check` |
+| `config/prometheus.yml.example` | Scrape jobs and rule files | exporter address, paths | `promtool check config` |
+| `config/pve.yml.example` | pve-exporter credentials | token name and value | start exporter and scrape once |
+| `config/exporters.example.yaml` | Exporter install profiles | listen address for remote scraping | `proxmox-mon plan-exporter-install ...` |
+| `prometheus/pve_hosts.example.json` | File discovery for Proxmox hosts | address, `host_id`, `exporter_module` | `prometheus-readiness --targets-dir` |
+| `prometheus/rules/*.yml` | Alert rules | thresholds (in `alert_rules.py`) | `promtool check rules`, `promtool test rules` |
+| `grafana/provisioning/*` | Datasource and dashboard provisioning | datasource URL and UID | `proxmox-mon validate-dashboards` |
 
----
+Two mistakes worth knowing before you start:
 
-## Disclaimer and Authorization Requirements
+- The Proxmox scrape job needs `cluster: ["1"]`. With `cluster: ["0"]` pve-exporter returns no
+  status, CPU, memory or storage metrics.
+- pve-exporter does **not** expand `${VARIABLES}` in `pve.yml`; the real file must contain the
+  values and be readable only by the exporter's user.
 
-This repository provides **offline readiness, planning, and validation tooling**. No part of this repository authorizes connecting to live Proxmox servers, accessing credentials, installing exporters, modifying firewall rules, or changing production Prometheus/Grafana services without **explicit operator approval, verified prerequisites, backups, and a rollback plan**.
+Field-by-field guide, safe defaults and Windows/Linux exporter settings:
+[docs/configuration.md](docs/configuration.md).
+
+## 11. Security
+
+- API tokens: dedicated, per host, read-only; never in Git, chat, or command lines.
+- TLS verification stays on (`verify_ssl: true`, `tls_verify: true`).
+- Exporters have no authentication by default: firewall them to the Prometheus server.
+- Scan before committing: `secret_scan.py`, Gitleaks, Bandit, `pip-audit`.
+- Grafana access should use role-based accounts; do not enable anonymous access.
+- Before publishing or sharing the repository, review the internal IP addresses and hostnames
+  still present in older stage documents and test files.
+
+Full guidance: [docs/security.md](docs/security.md).
+
+## 12. CLI reference
+
+Run as `proxmox-mon <command>` (or `PYTHONPATH=src python3 -m proxmox_mon.cli <command>`).
+Global options (`--config`, `--dry-run`, `--yes`, `--log-level`, `--log-format`) go **before**
+the command. **Local** = no network access.
+
+| Command | Purpose and example | Expected output | Scope |
+| --- | --- | --- | --- |
+| `health-check` | `--config config/hosts.example.yaml health-check` | `config_ok` summary | Local |
+| `readiness` | `readiness --config config/hosts.example.yaml --mode offline` | PASS/WARN/FAIL report; example config gives FAIL (placeholder hosts) | Local |
+| `inventory-audit` | `inventory-audit --config config/hosts.example.yaml --inventory-json inventory/inventory.example.json` | Audit report; example gives FAIL | Local |
+| `api-pilot-preflight` | `api-pilot-preflight --config config/hosts.example.yaml --host-id exfservps1` | Gate report; FAIL without token variables | Local |
+| `exporter-coverage` | `exporter-coverage --inventory-json inventory/inventory.example.json` | Coverage report | Local |
+| `prometheus-readiness` | `prometheus-readiness --prometheus-config config/prometheus.yml.example` | Config report | Local |
+| `validate-dashboards` | `validate-dashboards --dir grafana/dashboards` | `"validated": 6` | Local |
+| `list-managed-dashboards` | `list-managed-dashboards` | Registry JSON | Local |
+| `list-managed-exporters` | `list-managed-exporters --registry exporters/registry.example.json` | Registry JSON | Local |
+| `plan-exporter-install` | `plan-exporter-install --target-id vm-101 --os linux --arch amd64 --profile linux_node_exporter --format json --output plan.json` | Plan, `status: install` | Local |
+| `validate-exporter-plan` | `validate-exporter-plan --plan plan.json` | `"valid": true` | Local |
+| `rollback-exporter` | `rollback-exporter --target-id example-vm-101 --registry exporters/registry.example.json --to-version 1.9.0` | Rollback plan (never executed) | Local |
+| `add-proxmox` | `--config config/hosts.yaml add-proxmox --host-id lab --address 192.0.2.10` | Updated config plus backup | Local file |
+| `remove-proxmox` | `--config config/hosts.yaml remove-proxmox --host-id lab` | Updated config plus backup | Local file |
+| `backup` | `backup --file config/hosts.yaml` | Timestamped copy in `backups/` | Local file |
+| `rollback` | `rollback --target config/hosts.yaml` | File restored from newest backup | Local file |
+| `install-exporters` | Disabled by policy | Error, exit `2` | — |
+| `discover` | `--config config/hosts.yaml discover` | Guests and storage | **Live API** |
+| `report` | `--config config/hosts.yaml report --format csv` | Inventory report | **Live API** |
+| `sync-targets` | `--config config/hosts.yaml sync-targets --output-dir targets` | Target files and unresolved guests | **Live API**; with `--dry-run` it is local and only lists the hosts it would query |
+| `sync-dashboards` | `--dry-run sync-dashboards` | Planned dashboards | Dry run local; otherwise **live Grafana** |
+
+Exit codes for report commands: `0` pass, `1` fail (or warnings with `--strict`), `2` input error.
+
+## 13. Development and contribution
+
+1. Branch from current `origin/master`: `feature/<short-name>`.
+2. Change generators, not generated files. Regenerate rules and dashboards, then run the tests.
+3. Style: match surrounding code (type hints, `unittest`); no formatter is enforced.
+4. `bash scripts/validate_all.sh && git diff --check`
+5. Security: `bandit -r src/proxmox_mon -ll`, `pip-audit`, `gitleaks git .`
+6. Open a pull request to `master`; wait for CI and review. Branch protection settings have not
+   been verified, so do not rely on them to block a merge.
+
+## 14. Roadmap and pending work
+
+| Stage | State |
+| --- | --- |
+| 0, 1, 2, 3, 4A, 5, 6 | Merged |
+| Defect remediation, extra alerts and dashboards (7C) | Done locally, awaiting review |
+| **4B — live pilot prerequisites** | **Blocked** |
+| Test environment deployment | Not started |
+| Production deployment | Not started |
+
+**Stage 4B prerequisites, all unverified:** (1) Proxmox host identity and version, (2) trusted CA
+bundle, (3) dedicated `monitoring@pve` token, (4) least-privilege permissions, (5) TCP 8006 access
+from the monitoring server, (6) approved change window.
+
+**Other remaining work:** deploying Alertmanager with real receivers; confirming the production
+pve-exporter version.
+
+## Documentation
+
+[Architecture](docs/architecture.md) · [Installation](docs/installation.md) ·
+[Configuration](docs/configuration.md) · [Deployment](docs/deployment-guide.md) ·
+[Troubleshooting](docs/troubleshooting.md) · [Security](docs/security.md) ·
+[Rollback](docs/rollback.md) · [Project status](docs/project-status.md) ·
+[Validation report](docs/validation-report.md) · [Changelog](docs/CHANGELOG.md) ·
+[Metric compatibility](docs/metric-compatibility-matrix.md) · [Staging](staging/README.md) ·
+[Roadmap](docs/project-roadmap.md)
+
+## License
+
+No `LICENSE` file is present. Ask the repository owner about usage and distribution rights.

@@ -28,7 +28,7 @@
 # Generate a deterministic installation plan (dry-run by default)
 PYTHONPATH=src python3 -m proxmox_mon.cli plan-exporter-install \
   --target-id vm-101 --os linux --arch amd64 --profile linux_node_exporter \
-  --config config/exporters.example.yaml --format json
+  --profiles-file config/exporters.example.yaml --format json
 
 # Validate a saved plan JSON file
 PYTHONPATH=src python3 -m proxmox_mon.cli validate-exporter-plan --plan /tmp/plan.json

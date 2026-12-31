@@ -1,6 +1,9 @@
 # Example pinned exporter installation profiles (Milestone 5).
 # Contains NO credentials, tokens, or real production host IPs.
 # Milestone 5 generates plans and supports mocked execution only.
+#
+# listen_address 127.0.0.1 is reachable only from the same machine. If Prometheus runs
+# elsewhere, see config/exporters.remote-scrape.example.yaml and docs/security.md.
 
 exporter_profiles:
   linux_node_exporter:

@@ -1,0 +1,34 @@
+# Changelog
+
+## 2026-12-31 (Stages 7B to 8 preparation)
+- Fixed: generated target, rule and dashboard files were `0600`; existing output directories were
+  re-permissioned; rollback could leave a restored file unreadable.
+- Fixed: inventory audit ignored the new rule file and dashboards; "No Data" on four healthy panels.
+- Added: `--file-mode` for `sync-targets`; example Alertmanager routing; fault-injection and routing
+  checks; pinned ruff rules in CI; `requests>=2.33.0`; Stage 8 scripts and plan (not run).
+
+## Unreleased (2026-12-31)
+### Fixed
+- Prometheus example used `cluster: ["0"]`, which disables pve-exporter's status and resource collectors.
+- Metric validator required `host_id` on raw pve-exporter output; it is a Prometheus target label.
+- `GuestExporterStaleMetrics` could not fire (`up` is rewritten every scrape and vanishes with its target).
+- Exporter install document used a non-existent `--config` option.
+
+### Changed
+- `ProxmoxHostDown`, `ProxmoxMonitoringTargetDown` (now `warning`) and new `PveExporterDown` are distinct.
+- `LinuxInstanceDown` / `WindowsInstanceDown` are suppressed for VMs Proxmox reports stopped.
+- `GuestExporterDown` (only in the all-in-one example) removed: duplicate of the two alerts above.
+  Update any routing that matched it, or the `vmid` label (now `guest_id`).
+- `config/alert_rules.yml.example` is now generated and holds every rule.
+- Dashboards use a `${datasource}` variable instead of the UID `prometheus-main`.
+- Windows memory queries use `windows_memory_*` names.
+- "Running vs Stopped VMs" groups by host and ID, so equal VMIDs on different hosts stay separate.
+
+### Added
+- Alerts: ProxmoxStorageHighUsage, PrometheusTargetMissing, PrometheusScrapeFailure, PrometheusScrapeDurationHigh, PveExporterDown.
+- Dashboards: Prometheus Monitoring, Exporter Health.
+- `pve-exporter` self-scrape job, `pve_hosts.example.json`, remote-scrape exporter profile example.
+- Regression tests, metric fixtures, `promtool` rule tests, isolated end-to-end test.
+
+### Upgrade notes
+Add the `pve-exporter` scrape job and `monitoring-alerts.yml`, or `PveExporterDown` can never fire.

@@ -6,7 +6,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "1 = UP, 0 = DOWN / Stopped / Unreachable",
       "fieldConfig": {
@@ -26,7 +26,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "up{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}",
           "legendFormat": "{{instance}}",
@@ -39,7 +39,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -59,7 +59,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "avg(up{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}) * 100",
           "legendFormat": "{{instance}}",
@@ -72,7 +72,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "Requires metric validation against installed windows_exporter version.",
       "fieldConfig": {
@@ -92,7 +92,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "time() - windows_system_system_up_time{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}",
           "legendFormat": "{{vm_name}}",
@@ -105,7 +105,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -125,7 +125,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "100 - (avg by (vm_name, guest_id) (rate(windows_cpu_time_total{mode=\"idle\",job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m])) * 100)",
           "legendFormat": "{{vm_name}}",
@@ -138,9 +138,9 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
-      "description": "Version-dependent: windows_exporter v0.29+ exposes windows_memory_* aliases.",
+      "description": "Uses the windows_exporter 0.29.2 memory collector.",
       "fieldConfig": {
         "defaults": {
           "unit": "percent"
@@ -158,9 +158,9 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
-          "expr": "(1 - (windows_os_physical_memory_free_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"} / windows_cs_physical_memory_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"})) * 100",
+          "expr": "(1 - (windows_memory_available_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"} / windows_memory_physical_total_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"})) * 100",
           "legendFormat": "{{vm_name}}",
           "refId": "A"
         }
@@ -171,7 +171,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -191,7 +191,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "(1 - (windows_logical_disk_free_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",volume!~\"HarddiskVolume.*\"} / windows_logical_disk_size_bytes{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\",volume!~\"HarddiskVolume.*\"})) * 100",
           "legendFormat": "{{vm_name}} {{volume}}",
@@ -204,7 +204,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus-main"
+        "uid": "${datasource}"
       },
       "description": "",
       "fieldConfig": {
@@ -224,7 +224,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus-main"
+            "uid": "${datasource}"
           },
           "expr": "rate(windows_net_bytes_received_total{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m]) + rate(windows_net_bytes_sent_total{job=\"proxmox-windows\",host_id=~\"$host_id\",vm_name=~\"$vm_name\",guest_id=~\"$guest_id\",environment=~\"$environment\"}[5m])",
           "legendFormat": "{{vm_name}} {{nic}}",
@@ -246,13 +246,23 @@
   "templating": {
     "list": [
       {
+        "current": {},
+        "hide": 0,
+        "label": "Data source",
+        "name": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "type": "datasource"
+      },
+      {
         "current": {
           "text": "All",
           "value": "$__all"
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "Proxmox Host",
@@ -272,7 +282,7 @@
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "VM Name",
@@ -292,7 +302,7 @@
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "Guest ID",
@@ -312,7 +322,7 @@
         },
         "datasource": {
           "type": "prometheus",
-          "uid": "prometheus-main"
+          "uid": "${datasource}"
         },
         "includeAll": true,
         "label": "Environment",

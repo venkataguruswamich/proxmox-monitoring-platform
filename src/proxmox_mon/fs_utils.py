@@ -10,6 +10,9 @@ from pathlib import Path
 
 BACKUP_DIR_MODE = 0o700
 SENSITIVE_FILE_MODE = 0o600
+# Files Prometheus or Grafana must read (targets, rules, dashboards). They hold no secrets.
+SHARED_FILE_MODE = 0o644
+SHARED_DIR_MODE = 0o755
 
 
 def ensure_not_symlink(path: Path | str) -> Path:
@@ -25,6 +28,19 @@ def ensure_private_dir(path: Path | str, mode: int = BACKUP_DIR_MODE) -> Path:
     target = ensure_not_symlink(path)
     target.mkdir(parents=True, exist_ok=True)
     os.chmod(target, mode)
+    return target
+
+
+def ensure_output_dir(path: Path | str, mode: int) -> Path:
+    """Create a directory with ``mode``; never change one that already exists.
+
+    Output directories may belong to another service (for example a live
+    Prometheus targets directory), so their permissions are left alone.
+    """
+    target = ensure_not_symlink(path)
+    if not target.is_dir():
+        target.mkdir(parents=True, exist_ok=True)
+        os.chmod(target, mode)
     return target
 
 
@@ -122,5 +138,12 @@ def rollback_file(
     if not bak.is_file():
         raise FileNotFoundError(f"Backup file not found: {bak}")
     content = bak.read_text(encoding="utf-8")
-    dest_mode = mode if mode is not None else (bak.stat().st_mode & 0o777)
+    dest = Path(destination_path)
+    if mode is not None:
+        dest_mode = mode
+    elif dest.is_file():
+        # Backups are always 0600; restoring must not lock out the file's reader.
+        dest_mode = dest.stat().st_mode & 0o777
+    else:
+        dest_mode = bak.stat().st_mode & 0o777
     return atomic_write_text(destination_path, content, mode=dest_mode)

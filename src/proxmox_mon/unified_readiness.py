@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Mapping, Sequence
 
-from .config import ConfigError, load_config
+from .config import load_config
 from .fs_utils import ensure_not_symlink
 from .metric_compatibility import MetricCompatibilityReport, validate_exporter_metrics
 from .models import (

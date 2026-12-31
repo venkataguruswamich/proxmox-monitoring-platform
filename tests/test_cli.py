@@ -220,10 +220,10 @@ class TestCli(unittest.TestCase):
             rc_val = main([
                 "validate-dashboards",
                 "--dir", str(REPO_ROOT / "grafana" / "dashboards"),
-                "--datasource-uid", "prometheus-main",
+                "--datasource-uid", "${datasource}",
             ])
         self.assertEqual(rc_val, 0)
-        self.assertEqual(json.loads(buf.getvalue())["validated"], 4)
+        self.assertEqual(json.loads(buf.getvalue())["validated"], 6)
 
         # sync-dashboards --dry-run
         buf2 = io.StringIO()
@@ -273,8 +273,8 @@ class TestCli(unittest.TestCase):
                 ])
             self.assertEqual(rc_ind, 0)
             parsed4 = json.loads(buf4.getvalue())
-            # 4 fleet + 1 valid QEMU VM (LXC and vmid=0 excluded)
-            self.assertEqual(len(parsed4["dashboards"]), 5)
+            # 6 fleet + 1 valid QEMU VM (LXC and vmid=0 excluded)
+            self.assertEqual(len(parsed4["dashboards"]), 7)
             uid_first = [d["uid"] for d in parsed4["dashboards"] if d["type"] == "individual_vm"][0]
 
             # Rename VM: UID must remain identical

@@ -34,6 +34,7 @@ _EXPECTED_ALERT_FILES = (
     "prometheus/rules/linux-alerts.yml",
     "prometheus/rules/windows-alerts.yml",
     "prometheus/rules/proxmox-alerts.yml",
+    "prometheus/rules/monitoring-alerts.yml",
 )
 
 _EXPECTED_DASHBOARD_FILES = (
@@ -41,6 +42,8 @@ _EXPECTED_DASHBOARD_FILES = (
     "grafana/dashboards/proxmox-node-overview.json",
     "grafana/dashboards/proxmox-linux-vms.json",
     "grafana/dashboards/proxmox-windows-vms.json",
+    "grafana/dashboards/proxmox-prometheus-monitoring.json",
+    "grafana/dashboards/proxmox-exporter-health.json",
 )
 
 

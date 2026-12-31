@@ -10,8 +10,9 @@ from typing import Any
 from .uid import GRAFANA_UID_MAX_LEN
 
 VALID_DASHBOARD_TYPES = frozenset(
-    {"overview", "node", "linux_fleet", "windows_fleet", "individual_vm"}
+    {"overview", "node", "linux_fleet", "windows_fleet", "individual_vm", "prometheus", "exporter_health"}
 )
+DATASOURCE_VARIABLE_REF = "${datasource}"
 _VOLATILE_TOP_KEYS = frozenset({"id", "version", "iteration"})
 _FORBIDDEN_SECRET_KEYS = frozenset(
     {"token_value", "token_secret", "api_token", "grafana_api_token", "password"}
@@ -96,6 +97,17 @@ def validate_dashboard_json(
         raise DashboardValidationError(f"{label}: 'schemaVersion' must be a positive integer")
 
     _scan_for_secret_keys(doc)
+
+    if DATASOURCE_VARIABLE_REF in json.dumps(doc):
+        templating = doc.get("templating")
+        variables = templating.get("list", []) if isinstance(templating, dict) else []
+        if not any(
+            isinstance(v, dict) and v.get("type") == "datasource" and v.get("name") == "datasource"
+            for v in variables
+        ):
+            raise DashboardValidationError(
+                f"{label}: references {DATASOURCE_VARIABLE_REF!r} without a 'datasource' variable"
+            )
 
     if required_datasource_uid is not None:
         if not required_datasource_uid.strip():

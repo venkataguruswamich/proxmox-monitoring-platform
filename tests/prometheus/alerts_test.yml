@@ -1,0 +1,345 @@
+# promtool unit tests:  promtool test rules tests/prometheus/alerts_test.yml
+rule_files:
+- ../../prometheus/rules/linux-alerts.yml
+- ../../prometheus/rules/windows-alerts.yml
+- ../../prometheus/rules/proxmox-alerts.yml
+- ../../prometheus/rules/monitoring-alerts.yml
+evaluation_interval: 1m
+tests:
+- name: healthy guest is quiet
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: 1x40
+  - series: node_cpu_seconds_total{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101", mode="idle", cpu="0"}
+    values: 0+10x40
+  - series: pve_up{job="proxmox-pve", instance="p1", host_id="h1", id="qemu/101"}
+    values: 1x40
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts: []
+  - eval_time: 30m
+    alertname: LinuxInstanceDown
+    exp_alerts: []
+- name: running guest whose target vanished fires
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: 1x10 stale
+  - series: node_cpu_seconds_total{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101", mode="idle", cpu="0"}
+    values: 0+10x10 stale
+  - series: pve_up{job="proxmox-pve", instance="p1", host_id="h1", id="qemu/101"}
+    values: 1x40
+  alert_rule_test:
+  - eval_time: 12m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts: []
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: proxmox-linux
+        instance: g1:9100
+        host_id: h1
+        guest_id: vm-101
+        vm_name: vm101
+      exp_annotations:
+        summary: Guest metrics missing for vm101 (vm-101)
+        description: Either a previously monitored guest that Proxmox reports running no longer has a scrape target, or its exporter answers without CPU metrics. Check file_sd output and exporter collectors.
+  - eval_time: 30m
+    alertname: LinuxInstanceDown
+    exp_alerts: []
+- name: exporter up but core metrics missing fires
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: 1x40
+  - series: pve_up{job="proxmox-pve", instance="p1", host_id="h1", id="qemu/101"}
+    values: 1x40
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: proxmox-linux
+        instance: g1:9100
+        host_id: h1
+        guest_id: vm-101
+        vm_name: vm101
+      exp_annotations:
+        summary: Guest metrics missing for vm101 (vm-101)
+        description: Either a previously monitored guest that Proxmox reports running no longer has a scrape target, or its exporter answers without CPU metrics. Check file_sd output and exporter collectors.
+- name: stopped guest, target kept, is quiet
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: 1x5 0x35
+  - series: node_cpu_seconds_total{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101", mode="idle", cpu="0"}
+    values: 0+10x5 stale
+  - series: pve_up{job="proxmox-pve", instance="p1", host_id="h1", id="qemu/101"}
+    values: 1x5 0x35
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts: []
+  - eval_time: 30m
+    alertname: LinuxInstanceDown
+    exp_alerts: []
+- name: stopped guest, target removed, is quiet
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: 1x5 stale
+  - series: node_cpu_seconds_total{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101", mode="idle", cpu="0"}
+    values: 0+10x5 stale
+  - series: pve_up{job="proxmox-pve", instance="p1", host_id="h1", id="qemu/101"}
+    values: 1x5 0x35
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts: []
+  - eval_time: 30m
+    alertname: LinuxInstanceDown
+    exp_alerts: []
+- name: running guest with dead exporter raises InstanceDown only
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: '0x40'
+  - series: pve_up{job="proxmox-pve", instance="p1", host_id="h1", id="qemu/101"}
+    values: 1x40
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: LinuxInstanceDown
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        os_family: linux
+        job: proxmox-linux
+        instance: g1:9100
+        host_id: h1
+        guest_id: vm-101
+        vm_name: vm101
+      exp_annotations:
+        summary: 'Linux guest exporter down: vm101 (vm-101)'
+        description: Node Exporter target g1:9100 on host h1 has been unreachable for more than 5m. Suppressed when Proxmox reports the VM stopped; check the exporter service, guest firewall and network.
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts: []
+- name: 'missing hypervisor data: InstanceDown still fires, stale stays quiet'
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101"}
+    values: 1x5 stale
+  - series: node_cpu_seconds_total{job="proxmox-linux", instance="g1:9100", host_id="h1", guest_id="vm-101", vm_name="vm101", mode="idle", cpu="0"}
+    values: 0+10x5 stale
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: GuestExporterStaleMetrics
+    exp_alerts: []
+- name: pve exporter down is not reported as host down
+  interval: 1m
+  input_series:
+  - series: up{job="pve-exporter", instance="pve-exporter:9221"}
+    values: '0x20'
+  - series: up{job="proxmox-pve", instance="p1", host_id="h1"}
+    values: '0x20'
+  - series: up{job="proxmox-nodes", instance="n1:9100", host_id="h1"}
+    values: 1x20
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: PveExporterDown
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        job: pve-exporter
+        instance: pve-exporter:9221
+      exp_annotations:
+        summary: pve-exporter service unavailable (pve-exporter:9221)
+        description: Prometheus cannot scrape the pve-exporter itself. Proxmox host state is unknown; check the exporter service first.
+  - eval_time: 10m
+    alertname: ProxmoxHostDown
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: ProxmoxMonitoringTargetDown
+    exp_alerts: []
+- name: api collection failing while node answers
+  interval: 1m
+  input_series:
+  - series: up{job="pve-exporter", instance="pve-exporter:9221"}
+    values: 1x20
+  - series: up{job="proxmox-pve", instance="p1", host_id="h1"}
+    values: '0x20'
+  - series: up{job="proxmox-nodes", instance="n1:9100", host_id="h1"}
+    values: 1x20
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: ProxmoxMonitoringTargetDown
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        os_family: proxmox_node
+        job: proxmox-pve
+        instance: p1
+        host_id: h1
+      exp_annotations:
+        summary: 'Proxmox API collection failing: h1'
+        description: pve-exporter cannot collect from p1. Check API token, permissions, TLS and port 8006. This does not prove the host is down.
+  - eval_time: 10m
+    alertname: ProxmoxHostDown
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: PveExporterDown
+    exp_alerts: []
+- name: both independent paths failing is host down
+  interval: 1m
+  input_series:
+  - series: up{job="pve-exporter", instance="pve-exporter:9221"}
+    values: 1x20
+  - series: up{job="proxmox-pve", instance="p1", host_id="h1"}
+    values: '0x20'
+  - series: up{job="proxmox-nodes", instance="n1:9100", host_id="h1"}
+    values: '0x20'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: ProxmoxHostDown
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        os_family: proxmox_node
+        job: proxmox-pve
+        instance: p1
+        host_id: h1
+      exp_annotations:
+        summary: Proxmox host h1 appears unreachable
+        description: 'Both the API collection and the host node_exporter are failing from the monitoring server. Confirm via console/IPMI: a network fault between the two looks the same.'
+  - eval_time: 10m
+    alertname: ProxmoxMonitoringTargetDown
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: ProxmoxNodeExporterDown
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        os_family: proxmox_node
+        job: proxmox-nodes
+        instance: n1:9100
+        host_id: h1
+      exp_annotations:
+        summary: 'Proxmox node exporter unavailable: h1 ()'
+        description: Node exporter target n1:9100 is down. This alone does not prove the host is down.
+- name: storage above threshold fires
+  interval: 1m
+  input_series:
+  - series: pve_disk_usage_bytes{job="proxmox-pve", host_id="h1", id="storage/n/local"}
+    values: 90x30
+  - series: pve_disk_size_bytes{job="proxmox-pve", host_id="h1", id="storage/n/local"}
+    values: 100x30
+  - series: pve_disk_usage_bytes{job="proxmox-pve", host_id="h1", id="storage/n/ok"}
+    values: 50x30
+  - series: pve_disk_size_bytes{job="proxmox-pve", host_id="h1", id="storage/n/ok"}
+    values: 100x30
+  - series: pve_disk_usage_bytes{job="proxmox-pve", host_id="h1", id="storage/n/empty"}
+    values: '0x30'
+  - series: pve_disk_size_bytes{job="proxmox-pve", host_id="h1", id="storage/n/empty"}
+    values: '0x30'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: ProxmoxStorageHighUsage
+    exp_alerts: []
+  - eval_time: 20m
+    alertname: ProxmoxStorageHighUsage
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        os_family: proxmox_node
+        job: proxmox-pve
+        host_id: h1
+        id: storage/n/local
+      exp_annotations:
+        summary: Storage storage/n/local on h1 is filling up
+        description: Proxmox storage usage above 85.0%. Free space or extend the storage before guests fail to write.
+- name: removed non-guest target is missing
+  interval: 1m
+  input_series:
+  - series: up{job="grafana", instance="x:3000"}
+    values: 1x5 stale
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: PrometheusTargetMissing
+    exp_alerts: []
+  - eval_time: 25m
+    alertname: PrometheusTargetMissing
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: grafana
+        instance: x:3000
+      exp_annotations:
+        summary: 'Scrape target disappeared: grafana / x:3000'
+        description: A target seen in the last hour is no longer configured or discovered. Check file_sd files; expected after an intentional removal (clears within 1h).
+- name: present target is not missing
+  interval: 1m
+  input_series:
+  - series: up{job="grafana", instance="x:3000"}
+    values: 1x40
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: PrometheusTargetMissing
+    exp_alerts: []
+  - eval_time: 30m
+    alertname: PrometheusScrapeFailure
+    exp_alerts: []
+- name: uncovered job down fires scrape failure
+  interval: 1m
+  input_series:
+  - series: up{job="grafana", instance="x:3000"}
+    values: '0x30'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: PrometheusScrapeFailure
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: grafana
+        instance: x:3000
+      exp_annotations:
+        summary: 'Scrapes failing: grafana / x:3000'
+        description: A target without a dedicated down alert is down, or any target is flapping (4+ state changes in 15m). Inspect the Prometheus targets page.
+- name: flapping target fires scrape failure
+  interval: 1m
+  input_series:
+  - series: up{job="proxmox-linux", instance="g1:9100"}
+    values: '1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 '
+  alert_rule_test:
+  - eval_time: 25m
+    alertname: PrometheusScrapeFailure
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: proxmox-linux
+        instance: g1:9100
+      exp_annotations:
+        summary: 'Scrapes failing: proxmox-linux / g1:9100'
+        description: A target without a dedicated down alert is down, or any target is flapping (4+ state changes in 15m). Inspect the Prometheus targets page.
+- name: slow scrape fires
+  interval: 1m
+  input_series:
+  - series: scrape_duration_seconds{job="j", instance="i"}
+    values: 9x30
+  - series: scrape_duration_seconds{job="j", instance="ok"}
+    values: 1x30
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: PrometheusScrapeDurationHigh
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: j
+        instance: i
+      exp_annotations:
+        summary: 'Slow scrape: j / i'
+        description: Scrapes take over 8.0s, close to the 10s timeout. Check exporter load and network latency.

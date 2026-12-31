@@ -1,0 +1,5 @@
+[
+  {"targets": ["192.168.10.4"], "labels": {"host_id": "pve-4", "exporter_module": "default"}},
+  {"targets": ["192.168.10.5"], "labels": {"host_id": "pve-5", "exporter_module": "default"}},
+  {"targets": ["192.168.10.6"], "labels": {"host_id": "pve-6", "exporter_module": "default"}}
+]

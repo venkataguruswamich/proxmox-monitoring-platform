@@ -12,10 +12,18 @@ global:
   scrape_interval: 30s
   evaluation_interval: 30s
 
+# Uncomment once Alertmanager is deployed (see config/alertmanager.yml.example).
+# Without it alerts are evaluated but nobody is notified.
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ["alertmanager:9093"]
+
 rule_files:
   - /etc/prometheus/rules/linux-alerts.yml
   - /etc/prometheus/rules/windows-alerts.yml
   - /etc/prometheus/rules/proxmox-alerts.yml
+  - /etc/prometheus/rules/monitoring-alerts.yml
 
 scrape_configs:
   # Existing manual targets remain untouched.
@@ -23,12 +31,20 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
+  # pve-exporter's own health, so an exporter outage is told apart from a host outage.
+  - job_name: pve-exporter
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["pve-exporter:9221"]
+
   # Multi-host standalone Proxmox VE API metrics via externally managed pve_hosts.json
+  # cluster=1 enables the status/resources/version collectors (pve_up, CPU, memory,
+  # storage); cluster=0 returns none of them. node=1 enables per-node config collectors.
   - job_name: proxmox-pve
     scrape_interval: 30s
     metrics_path: /pve
     params:
-      cluster: ["0"]
+      cluster: ["1"]
       node: ["1"]
     file_sd_configs:
       - files:

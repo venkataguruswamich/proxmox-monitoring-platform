@@ -5,6 +5,7 @@ rule_files:
   - /etc/prometheus/rules/linux-alerts.yml
   - /etc/prometheus/rules/windows-alerts.yml
   - /etc/prometheus/rules/proxmox-alerts.yml
+  - /etc/prometheus/rules/monitoring-alerts.yml
 
 scrape_configs:
   - job_name: proxmox-linux

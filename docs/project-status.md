@@ -1,44 +1,33 @@
-# Project Status & Evidence-Based Completion Report
+# Project status and completion method
 
-**Calculation Date:** 2026-12-31
-**Baseline:** `origin/master` commit `1399be8` (PR #8 merged)
+Date: 2026-12-31. Branch `feature/complete-defect-remediation` from `b679d78`, uncommitted. Stage 8 is prepared and awaits approval ([plan](stage-8-plan.md)).
+Nothing is deployed. Items count only when verifiable here; partial items count as not done.
 
-> Offline development completion does **not** mean production readiness. Zero live Proxmox, Prometheus, Grafana, or exporter deployments have been verified.
+## Development: 22 / 23 (95.7%)
+Done (22): stages 0, 1, 2, 3, 4A, 5, 6 (7); three defects (3); gaps A–E (5); four new alerts (4);
+two new dashboards (2); isolated integration harness (1).
+Not done (1): live pilot execution path. Intentionally disabled remote installation is out of scope.
 
-## Status Legend
-| Status | Meaning |
-| --- | --- |
-| `COMPLETE` | Implemented and validated offline with evidence |
-| `PARTIAL` | Some deliverables implemented; others pending |
-| `PENDING` | Not yet implemented |
-| `BLOCKED` | Cannot proceed due to missing prerequisites |
-| `NOT VERIFIED` | Insufficient live evidence |
-| `DEPLOYED` | Deployed and verified in the intended environment |
+## Testing: 12 / 17 (70.6%)
+Passed (12): unit, integration, staging tests, rule syntax, rule unit tests, config checks,
+dashboard validation, isolated end-to-end including Grafana import, Gitleaks, Bandit, pip-audit,
+`git diff --check`.
+Not done (5): real Proxmox API; real node_exporter; real windows_exporter; dashboards viewed with
+real data; alert delivery through a real notification path.
 
-## Weighted Completion Breakdown
-| Category | Weight | Score | Weighted | Evidence |
-| --- | ---: | ---: | ---: | --- |
-| Development | 35% | 87.5% | 30.6% | Stages 0, 1, 2, 3, 4A, 5, 6 merged (7/8); Stage 7C pending |
-| Testing & Security | 25% | 92.0% | 23.0% | 201 main + 7 staging tests, `validate_all.sh`, Bandit (`-ll`), `pip-audit`, `secret_scan.py`, CI PR #1–#8 pass; `gitleaks` not installed locally |
-| Documentation | 15% | 95.0% | 14.3% | Comprehensive `README.md`, Stage 0–6 docs, and 7 supporting guides (`docs/`) |
-| Deployment & Operational Verification | 25% | 10.0% | 2.5% | Local mocked staging harness only; live discovery & prod deployment 0% |
-| **Overall** | **100%** | — | **70.4%** | `30.6 + 23.0 + 14.3 + 2.5` (0% production-deployed) |
+## Documentation: 25 / 26 (96.2%)
+Done (25): the 15 README requirements (overview through safety notice) and 10 documents in `docs/`
+(architecture, installation, configuration, deployment, troubleshooting, security, rollback,
+status, validation report, changelog).
+Not done (1): deployment procedures verified on real hosts.
 
-## Area-by-Area Status
-| # | Area | Status | Evidence / Pending Work |
-| --- | --- | --- | --- |
-| 1 | Project foundation (Stage 0) | `COMPLETE` | PRs #1–#2 (`d202e89`, `786546c`) |
-| 2 | Python readiness tooling (Stage 1) | `COMPLETE` | PR #3 (`05e2718`), 55 Stage 1 tests |
-| 3 | Unified readiness CLI (Stage 2) | `COMPLETE` | PR #4 (`56775d3`), 13 tests |
-| 4 | Inventory audit (Stage 3) | `COMPLETE` | PR #5 (`67e5747`), 10 tests |
-| 5 | Proxmox API pilot preflight (Stage 4A) | `COMPLETE` | PR #6 (`c2e1ff5`), 12 tests |
-| 6 | Admin prerequisites (Stage 4B) | `BLOCKED` | All 6 prerequisites `NOT VERIFIED` |
-| 7 | Exporter coverage planning (Stage 5) | `COMPLETE` | PR #7 (`53768c1`), 6 tests |
-| 8 | Prometheus integration readiness (Stage 6) | `COMPLETE` | PR #8 (`1399be8`), 5 tests |
-| 9 | Grafana dashboards | `PARTIAL` | 4/6 implemented (`grafana/dashboards/`); missing Prometheus Monitoring & Exporter Health |
-| 10 | Prometheus alert rules | `PARTIAL` | 10 rules across 3 files (`prometheus/rules/`); 4 Stage 7C rules pending |
-| 11 | Automated testing | `COMPLETE` | 201 main + 7 staging tests passing |
-| 12 | Security validation | `PARTIAL` | Bandit, `pip-audit`, `secret_scan.py` pass; `gitleaks` not installed locally |
-| 13 | Infrastructure discovery | `NOT VERIFIED` | No live connections authorized |
-| 14 | Staging deployment | `PARTIAL` | Local mocked staging only; real exporter staging pending |
-| 15 | Production integration & handover | `PENDING` | Not authorized or started |
+## Deployment readiness: 0 / 10 (0%)
+Open: host identity; CA bundle; dedicated token; least-privilege review; 8006 access;
+change window; exporter firewall rules; existing production configuration reviewed and backed up;
+target-file permission approach decided; notification routing.
+
+## Overall
+`0.35×95.7 + 0.20×70.6 + 0.15×96.2 + 0.30×0 = 62.0%`
+
+The weights are a project judgement. Item sizes are unequal, so read this as a checklist count,
+not an effort estimate. CI has not run on this work.

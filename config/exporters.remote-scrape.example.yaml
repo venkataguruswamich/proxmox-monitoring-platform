@@ -1,0 +1,37 @@
+# Listen-address example for exporters scraped by a SEPARATE Prometheus server.
+# config/exporters.example.yaml binds 127.0.0.1 (safe default): a remote Prometheus
+# cannot reach that. Here each exporter binds the machine's own management IP.
+#
+# Before using this:
+#   - Replace 192.0.2.x (documentation placeholders) with the real address.
+#   - Allow TCP 9100/9182 ONLY from the Prometheus server IP (see docs/security.md).
+#   - Never bind to all interfaces or expose these ports to untrusted networks:
+#     the exporters have no authentication by default.
+# One profile carries one address. For several machines, keep these profiles and pass
+# --listen-address <machine-ip> to `proxmox-mon plan-exporter-install`.
+exporter_profiles:
+  linux_node_exporter:
+    exporter: node_exporter
+    os_family: linux
+    pinned_version: "1.10.2"
+    supported_archs: [amd64, arm64]
+    install_dir: /opt/monitoring/exporters/node_exporter
+    service_name: node_exporter.service
+    service_user: node_exporter
+    listen_address: "192.0.2.101"
+    port: 9100
+    collectors: [cpu, meminfo, filesystem, diskstats, netdev, loadavg, uname]
+    metrics_path: /metrics
+
+  windows_exporter:
+    exporter: windows_exporter
+    os_family: windows
+    pinned_version: "0.29.2"
+    supported_archs: [amd64]
+    install_dir: 'C:\Program Files\windows_exporter'
+    service_name: windows_exporter
+    service_user: 'NT SERVICE\windows_exporter'
+    listen_address: "192.0.2.102"
+    port: 9182
+    collectors: [cpu, memory, logical_disk, net, os, cs, system]
+    metrics_path: /metrics

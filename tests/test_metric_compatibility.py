@@ -31,8 +31,8 @@ WINDOWS_VALID_FIXTURE = """
 # HELP windows_cpu_time_total Time spent in CPU modes.
 # TYPE windows_cpu_time_total counter
 windows_cpu_time_total{core="0,0",mode="idle"} 555.0
-windows_os_physical_memory_free_bytes 2147483648
-windows_cs_physical_memory_bytes 8589934592
+windows_memory_available_bytes 2147483648
+windows_memory_physical_total_bytes 8589934592
 windows_logical_disk_free_bytes{volume="C:"} 21474836480
 windows_logical_disk_size_bytes{volume="C:"} 53687091200
 windows_net_bytes_received_total{nic="Ethernet0"} 10000
@@ -42,8 +42,8 @@ windows_system_system_up_time 1700000000
 
 WINDOWS_ALIAS_FIXTURE = """
 windows_cpu_time_total{core="0,0",mode="idle"} 555.0
-windows_memory_available_bytes 2147483648
-windows_memory_physical_total_bytes 8589934592
+windows_os_physical_memory_free_bytes 2147483648
+windows_cs_physical_memory_bytes 8589934592
 windows_logical_disk_free_bytes{volume="C:"} 21474836480
 windows_logical_disk_size_bytes{volume="C:"} 53687091200
 windows_net_bytes_received_total{nic="Ethernet0"} 10000
@@ -95,7 +95,7 @@ class TestMetricCompatibility(unittest.TestCase):
 
     def test_unsupported_windows_metric_aliases(self):
         unsupported = WINDOWS_ALIAS_FIXTURE.replace(
-            "windows_memory_available_bytes 2147483648",
+            "windows_os_physical_memory_free_bytes 2147483648",
             "windows_os_physical_memory_total_bytes 2147483648",
         )
         report = validate_exporter_metrics("windows_exporter", unsupported, version="0.29.2")
@@ -119,7 +119,7 @@ class TestMetricCompatibility(unittest.TestCase):
             'pve_up{host_id="pve-lab-01",id="node/pve-lab-01"} 1',
             'pve_up{id="node/pve-lab-01"} 1',
         )
-        report = validate_exporter_metrics("pve-exporter", bad_pve, expected_host_id="pve-lab-01")
+        report = validate_exporter_metrics("pve-exporter", bad_pve, expected_host_id="pve-lab-01", scraped=True)
         self.assertFalse(report.compatible)
         self.assertTrue(any(i.code == "missing_label" and i.metric == "pve_up" for i in report.issues))
 
