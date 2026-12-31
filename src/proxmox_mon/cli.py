@@ -9,6 +9,12 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .api_pilot import (
+    ApiPilotError,
+    format_api_pilot_preflight_json,
+    render_api_pilot_preflight_text,
+    run_api_pilot_preflight,
+)
 from .config import ConfigError, load_config
 from .dashboard_generator import (
     DEFAULT_DATASOURCE_UID,
@@ -331,6 +337,55 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: text)",
     )
     ia_p.add_argument(
+        "--output",
+        help="Optional output file path (written safely with mode 0600)",
+    )
+
+    ap_p = sub.add_parser(
+        "api-pilot-preflight",
+        help="Run offline safety-gate preflight for a future single-host read-only Proxmox API pilot",
+    )
+    ap_p.add_argument(
+        "--config",
+        default=argparse.SUPPRESS,
+        help="Path to hosts YAML configuration (overrides global --config)",
+    )
+    ap_p.add_argument(
+        "--host-id",
+        action="append",
+        default=[],
+        help="Target exactly one logical host ID for the pilot",
+    )
+    ap_p.add_argument(
+        "--mode",
+        choices=["offline"],
+        default="offline",
+        help="Execution mode (preflight is strictly offline in Stage 4A)",
+    )
+    ap_p.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT_SECONDS,
+        help="Proposed API request timeout in seconds (1.0-30.0)",
+    )
+    ap_p.add_argument(
+        "--retries",
+        type=int,
+        default=DEFAULT_MAX_RETRIES,
+        help="Proposed API max retries for transient errors (0-3)",
+    )
+    ap_p.add_argument(
+        "--authorize-pilot",
+        action="store_true",
+        help="Evaluate preflight as if explicit operator change-window authorization is granted (no live call)",
+    )
+    ap_p.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    ap_p.add_argument(
         "--output",
         help="Optional output file path (written safely with mode 0600)",
     )
@@ -869,6 +924,41 @@ def _cmd_rollback_exporter(args: argparse.Namespace, logger) -> int:
     return 0 if rb_plan.valid else 1
 
 
+def _cmd_api_pilot_preflight(args: argparse.Namespace, logger, redactor) -> int:
+    try:
+        cfg = load_config(args.config, require_secrets=False)
+        redactor.add_secrets(cfg.collect_secrets())
+        report = run_api_pilot_preflight(
+            args.config,
+            host_ids=args.host_id,
+            mode=args.mode,
+            operator_authorized=bool(args.authorize_pilot),
+            timeout=args.timeout,
+            max_retries=args.retries,
+            check_ca_bundle_exists=True,
+            config=cfg,
+        )
+    except (ConfigError, ApiPilotError, ValueError, OSError) as exc:
+        logger.error("API pilot preflight error: %s", exc)
+        return 2
+
+    rendered = (
+        format_api_pilot_preflight_json(report)
+        if args.format == "json"
+        else render_api_pilot_preflight_text(report)
+    )
+    if args.output:
+        try:
+            atomic_write_text(args.output, rendered, mode=0o600)
+        except (OSError, ValueError) as exc:
+            logger.error("Failed to write API pilot preflight report to %s: %s", args.output, exc)
+            return 2
+        logger.info("Wrote API pilot preflight report to %s", args.output)
+
+    print(rendered, end="")
+    return 0 if report.overall_status == "READY" else 1
+
+
 def _cmd_inventory_audit(args: argparse.Namespace, logger, redactor) -> int:
     try:
         cfg = load_config(args.config, require_secrets=False)
@@ -1048,6 +1138,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rollback_exporter(args, logger)
     if cmd == "install-exporters":
         return _cmd_install_exporters(args, logger)
+    if cmd == "api-pilot-preflight":
+        return _cmd_api_pilot_preflight(args, logger, redactor)
     if cmd == "inventory-audit":
         return _cmd_inventory_audit(args, logger, redactor)
     if cmd == "readiness":
