@@ -39,6 +39,12 @@ from .proxmox_client import (
 from .reports import render_csv_report, render_json_report, write_report
 from .target_generator import generate_targets
 from .target_sync import TargetSyncError, sync_targets
+from .unified_readiness import (
+    UnifiedReadinessError,
+    format_unified_readiness_json,
+    render_unified_readiness_text,
+    run_unified_readiness,
+)
 
 NOT_YET_IMPLEMENTED_MILESTONE = {
     "install-exporters": "Milestone 5",
@@ -226,6 +232,60 @@ def build_parser() -> argparse.ArgumentParser:
     rbe_p.add_argument("--to-version", help="Target version to roll back to")
 
     sub.add_parser("health-check", help="Validate configuration, targets, and exporter health")
+
+    rd_p = sub.add_parser(
+        "readiness",
+        help="Run unified offline readiness checks (config, metrics, and staging target validation)",
+    )
+    rd_p.add_argument(
+        "--config",
+        default=argparse.SUPPRESS,
+        help="Path to hosts YAML configuration (overrides global --config)",
+    )
+    rd_p.add_argument(
+        "--mode",
+        choices=["offline"],
+        default="offline",
+        help="Execution mode (default: offline; live probing is deferred)",
+    )
+    rd_p.add_argument(
+        "--discovery-json",
+        help="Optional local JSON discovery fixture for staging target validation",
+    )
+    rd_p.add_argument(
+        "--metric-fixture",
+        action="append",
+        default=[],
+        metavar="HOST_ID:EXPORTER=PATH",
+        help="Repeatable local Prometheus exposition fixture for metric compatibility checks",
+    )
+    rd_p.add_argument(
+        "--exporter-version",
+        action="append",
+        default=[],
+        metavar="EXPORTER=VERSION",
+        help="Repeatable expected exporter version pin (e.g., node_exporter=1.10.2)",
+    )
+    rd_p.add_argument(
+        "--check-ca-bundle-exists",
+        action="store_true",
+        help="Verify configured tls_ca_bundle paths exist as regular non-symlink files",
+    )
+    rd_p.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail (exit 1) if any WARN findings remain (e.g., missing fixtures, disabled hosts)",
+    )
+    rd_p.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    rd_p.add_argument(
+        "--output",
+        help="Optional output file path (written safely with mode 0600)",
+    )
 
     bak_p = sub.add_parser("backup", help="Create a timestamped backup of a configuration file")
     bak_p.add_argument("--file", required=True, help="File path to back up")
@@ -761,6 +821,42 @@ def _cmd_rollback_exporter(args: argparse.Namespace, logger) -> int:
     return 0 if rb_plan.valid else 1
 
 
+def _cmd_readiness(args: argparse.Namespace, logger, redactor) -> int:
+    try:
+        # Load secrets strictly for log redaction if present in environment.
+        cfg = load_config(args.config, require_secrets=False)
+        redactor.add_secrets(cfg.collect_secrets())
+        report = run_unified_readiness(
+            args.config,
+            mode=args.mode,
+            discovery_json=args.discovery_json,
+            metric_fixture_specs=args.metric_fixture,
+            exporter_version_specs=args.exporter_version,
+            check_ca_bundle_exists=bool(args.check_ca_bundle_exists),
+            strict=bool(args.strict),
+            config=cfg,
+        )
+    except (ConfigError, UnifiedReadinessError, ValueError, OSError) as exc:
+        logger.error("Readiness execution error: %s", exc)
+        return 2
+
+    rendered = (
+        format_unified_readiness_json(report)
+        if args.format == "json"
+        else render_unified_readiness_text(report)
+    )
+    if args.output:
+        try:
+            atomic_write_text(args.output, rendered, mode=0o600)
+        except OSError as exc:
+            logger.error("Failed to write readiness report to %s: %s", args.output, exc)
+            return 2
+        logger.info("Wrote readiness report to %s", args.output)
+
+    print(rendered, end="")
+    return 0 if report.passed else 1
+
+
 def _cmd_health_check(args: argparse.Namespace, logger) -> int:
     try:
         cfg = load_config(args.config, require_secrets=False)
@@ -869,6 +965,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rollback_exporter(args, logger)
     if cmd == "install-exporters":
         return _cmd_install_exporters(args, logger)
+    if cmd == "readiness":
+        return _cmd_readiness(args, logger, redactor)
     if cmd == "health-check":
         return _cmd_health_check(args, logger)
     if cmd == "backup":
