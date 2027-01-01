@@ -76,7 +76,6 @@ UFW, and Prometheus has no login, so restrict them on the network.
 ```bash
 git clone https://github.com/venkataguruswamich/proxmox-monitoring-platform.git
 cd proxmox-monitoring-platform
-git checkout feature/complete-defect-remediation     # until merged to master
 REPO=$(pwd)
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt && pip install -e .

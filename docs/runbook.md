@@ -202,7 +202,6 @@ such as `REPO` stay set.
 sudo apt-get install -y git python3 python3-venv python3-yaml curl openssl openssh-client
 git clone https://github.com/venkataguruswamich/proxmox-monitoring-platform.git
 cd proxmox-monitoring-platform
-git checkout feature/complete-defect-remediation   # until this branch is merged to master
 REPO=$(git rev-parse --show-toplevel)
 
 python3 -m venv .venv && . .venv/bin/activate
