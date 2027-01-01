@@ -11,9 +11,11 @@ This directory contains locally generated, deterministic Grafana dashboard JSON 
 - `dashboards/proxmox-windows-vms.json` — Windows QEMU VMs (`proxmox-windows-vms`).
 - `dashboards/individual/` — Optional per-QEMU VM dashboards using stable `pve-vm-<sha256[:16]>` UIDs (never LXCs).
 - `provisioning/dashboards/dashboards.example.yaml` — File provisioning example (`disableDeletion: true`).
-- `provisioning/datasources/prometheus.example.yaml` — Prometheus datasource mapping example (`uid: prometheus-main`).
+- `dashboards/proxmox-prometheus-monitoring.json` — Prometheus server and scrape health.
+- `dashboards/proxmox-exporter-health.json` — Exporter status and collector failures.
+- `provisioning/datasources/prometheus.example.yaml` — Prometheus datasource example. Dashboards select their datasource with a `${datasource}` variable, so its UID is free.
 
 ## Important Notes
 - Existing manually managed dashboards (including UID `10347`) are protected and never overwritten or deleted automatically.
-- `windows_exporter` memory metric names (`windows_os_physical_memory_free_bytes` / `windows_cs_physical_memory_bytes`) are version-dependent (`v0.29+` exposes `windows_memory_*` aliases). Verify during live validation.
+- Windows memory queries use `windows_memory_available_bytes` and `windows_memory_physical_total_bytes` (windows_exporter 0.29.2 `memory` collector).
 - See [docs/grafana-integration.md](../docs/grafana-integration.md) for the full integration guide.

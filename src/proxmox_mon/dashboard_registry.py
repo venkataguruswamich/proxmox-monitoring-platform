@@ -15,7 +15,7 @@ from .fs_utils import (
     atomic_write_text,
     create_backup,
     ensure_not_symlink,
-    ensure_private_dir,
+    ensure_output_dir,
 )
 
 
@@ -25,7 +25,7 @@ class DashboardRegistryError(RuntimeError):
 
 @contextmanager
 def _registry_lock(registry_path: Path) -> Iterator[None]:
-    ensure_private_dir(registry_path.parent, 0o700)
+    ensure_output_dir(registry_path.parent, 0o700)
     lock_path = ensure_not_symlink(registry_path.parent / f".{registry_path.name}.lock")
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, SENSITIVE_FILE_MODE)
     try:

@@ -2,7 +2,8 @@ groups:
 - name: proxmox_windows_guest_alerts
   rules:
   - alert: WindowsInstanceDown
-    expr: up{job="proxmox-windows"} == 0
+    expr: up{job="proxmox-windows"} == 0 unless on (host_id, guest_id) label_replace(pve_up{job="proxmox-pve",id=~"qemu/.*"}
+      == 0, "guest_id", "vm-$1", "id", "qemu/(.*)")
     for: 5m
     labels:
       severity: warning
@@ -11,7 +12,8 @@ groups:
       summary: 'Windows guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id
         }})'
       description: Windows Exporter target {{ $labels.instance }} on host {{ $labels.host_id
-        }} has been unreachable. Verify whether the VM is intentionally stopped.
+        }} has been unreachable. Suppressed when Proxmox reports the VM stopped; check
+        the exporter service, guest firewall and network.
   - alert: WindowsHighCPUUsage
     expr: 100 - (avg by (instance, host_id, guest_id, vm_name) (rate(windows_cpu_time_total{mode="idle",job="proxmox-windows"}[5m]))
       * 100) > 85.0
@@ -23,7 +25,7 @@ groups:
       summary: High CPU on Windows guest {{ $labels.vm_name }}
       description: CPU usage exceeded 85.0% for 10m.
   - alert: WindowsHighMemoryUsage
-    expr: (1 - (windows_os_physical_memory_free_bytes{job="proxmox-windows"} / windows_cs_physical_memory_bytes{job="proxmox-windows"}))
+    expr: (1 - (windows_memory_available_bytes{job="proxmox-windows"} / windows_memory_physical_total_bytes{job="proxmox-windows"}))
       * 100 > 90.0
     for: 10m
     labels:
@@ -31,8 +33,8 @@ groups:
       os_family: windows
     annotations:
       summary: High memory usage on Windows guest {{ $labels.vm_name }}
-      description: 'Memory usage exceeded 90.0% for 10m. Note: confirm metric names
-        match installed windows_exporter version (v0.29+ uses windows_memory_* aliases).'
+      description: Memory usage exceeded 90.0% for 10m. Metric names verified against
+        windows_exporter 0.29.2 source (memory collector).
   - alert: WindowsLowDiskSpace
     expr: (windows_logical_disk_free_bytes{job="proxmox-windows",volume!~"HarddiskVolume.*"}
       / windows_logical_disk_size_bytes{job="proxmox-windows",volume!~"HarddiskVolume.*"})

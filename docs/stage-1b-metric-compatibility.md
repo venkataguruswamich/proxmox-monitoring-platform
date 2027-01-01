@@ -1,5 +1,7 @@
 # Stage 1B — Offline Exporter Metric Compatibility
 
+> **Superseded (2026-12-31):** canonical Windows memory names are now `windows_memory_available_bytes` and `windows_memory_physical_total_bytes`, and `host_id` is required only on scraped series, not raw pve-exporter output. See [metric-compatibility-matrix.md](metric-compatibility-matrix.md) and [CHANGELOG.md](CHANGELOG.md).
+
 ## Purpose
 Stage 1B adds an offline, deterministic Prometheus text exposition parser and exporter metric compatibility validator in `src/proxmox_mon/metric_compatibility.py`. It reuses `MetricCompatibilityResult` from `src/proxmox_mon/readiness_models.py` without modifying existing models.
 

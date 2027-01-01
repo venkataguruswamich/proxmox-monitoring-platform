@@ -24,10 +24,10 @@
 - `max_individual_vms` (default `100`) prevents unbounded dashboard proliferation.
 
 ## 4. Datasource Mapping & Metric Compatibility
-- Configure `--datasource-uid` to match your existing Prometheus datasource UID (default example: `prometheus-main`).
+- Dashboards default to a selectable `${datasource}` variable. Use `--datasource-uid` only to pin a specific UID.
 - Do **not** create duplicate Prometheus datasources.
 - **Version-dependent metrics requiring live validation:**
-  - `windows_exporter`: `windows_os_physical_memory_free_bytes`, `windows_cs_physical_memory_bytes` (`v0.29+` introduces `windows_memory_*` aliases), and `windows_system_system_up_time`.
+  - `windows_exporter` 0.29.2: `windows_memory_available_bytes`, `windows_memory_physical_total_bytes`, and `windows_system_system_up_time`.
   - `pve-exporter`: `pve_up`, `pve_disk_usage_bytes`, `pve_disk_size_bytes` (storage panels only — never treat LXC `pve_disk_usage_bytes` as guest filesystem usage).
 
 ## 5. Grafana API Token Permissions
@@ -43,7 +43,7 @@ PYTHONPATH=src python3 -m proxmox_mon.cli --dry-run sync-dashboards \
   --include-individual-vms --inventory-json reports/inventory.json --output-dir grafana
 
 # Validate generated dashboard JSON files
-PYTHONPATH=src python3 -m proxmox_mon.cli validate-dashboards --dir grafana/dashboards --datasource-uid prometheus-main
+PYTHONPATH=src python3 -m proxmox_mon.cli validate-dashboards --dir grafana/dashboards --datasource-uid '${datasource}'
 
 # List ownership registry
 PYTHONPATH=src python3 -m proxmox_mon.cli list-managed-dashboards --registry grafana/registry.json

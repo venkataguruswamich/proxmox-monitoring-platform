@@ -1,6 +1,6 @@
 # Example multi-module configuration for prometheus-pve-exporter (:9221).
 # Each standalone Proxmox host gets its own isolated authentication module.
-# Real config is generated from environment variables and stored with chmod 0600.
+# pve-exporter does NOT expand ${...}: put real values in an untracked copy, chmod 0600.
 
 pve_exfservps1:
   user: monitoring@pve

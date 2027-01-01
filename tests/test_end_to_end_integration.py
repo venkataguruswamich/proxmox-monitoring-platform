@@ -142,19 +142,19 @@ class TestEndToEndIntegration(unittest.TestCase):
 
             # 5. Alert rules
             rule_paths = write_all_alert_rules(rules_dir)
-            self.assertEqual(len(rule_paths), 3)
+            self.assertEqual(len(rule_paths), 4)
             for rp in rule_paths:
                 validate_rules_document(yaml.safe_load(rp.read_text(encoding="utf-8")), rp.name)
 
-            # 6. Grafana dashboards (4 fleet + 6 QEMU individual; LXC excluded)
+            # 6. Grafana dashboards (6 fleet + 6 QEMU individual; LXC excluded)
             dashboards = generate_dashboards(
                 datasource_uid="prometheus-main",
                 guests=all_guests,
                 include_individual_vms=True,
             )
-            self.assertEqual(len(dashboards), 10)
+            self.assertEqual(len(dashboards), 12)
             written_dash = write_dashboards(dashboards, grafana_dir)
-            self.assertEqual(len(written_dash), 10)
+            self.assertEqual(len(written_dash), 12)
 
             # Invalid datasource UID check
             with self.assertRaises(DashboardValidationError):
@@ -175,9 +175,9 @@ class TestEndToEndIntegration(unittest.TestCase):
 
             d_plan1 = sync_dashboards(dashboards, client, dash_reg, backup_dir=bak_dir, dry_run=False)
             self.assertEqual(d_plan1.items[0].action, "conflict_unmanaged")
-            self.assertEqual(len(load_registry(dash_reg)), 9)
+            self.assertEqual(len(load_registry(dash_reg)), 11)
 
-            # Re-run sync: all 9 managed dashboards unchanged, 0 updates, 0 deletes
+            # Re-run sync: all 11 managed dashboards unchanged, 0 updates, 0 deletes
             d_plan2 = sync_dashboards(dashboards, client, dash_reg, backup_dir=bak_dir, dry_run=False)
             self.assertTrue(all(i.action in ("unchanged", "conflict_unmanaged") for i in d_plan2.items))
             self.assertEqual(client.update_dashboard.call_count, 0)

@@ -27,12 +27,12 @@ class TestAlertRules(unittest.TestCase):
 
         self.assertIn("75.0", linux["groups"][0]["rules"][1]["expr"])
         self.assertIn("20.0", windows["groups"][0]["rules"][3]["expr"])
-        self.assertEqual(len(proxmox["groups"][0]["rules"]), 2)
+        self.assertEqual(len(proxmox["groups"][0]["rules"]), 7)
 
     def test_write_all_alert_rules_roundtrip_yaml(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = write_all_alert_rules(Path(tmp) / "rules")
-            self.assertEqual(len(paths), 3)
+            self.assertEqual(len(paths), 4)
             for p in paths:
                 doc = yaml.safe_load(p.read_text(encoding="utf-8"))
                 validate_rules_document(doc, p.name)

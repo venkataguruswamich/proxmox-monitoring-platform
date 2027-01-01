@@ -1,0 +1,11 @@
+[
+  {
+    "targets": ["192.0.2.11"],
+    "labels": {
+      "host_id": "example-pve-1",
+      "exporter_module": "pve_exfservps1",
+      "exporter": "pve_exporter",
+      "environment": "example"
+    }
+  }
+]

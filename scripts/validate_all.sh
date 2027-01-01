@@ -53,18 +53,36 @@ echo "=== 7. Grafana dashboard validation (CLI) ==="
 PYTHONPATH=src python3 -m proxmox_mon.cli validate-dashboards --dir grafana/dashboards
 
 echo "=== 8. Prometheus promtool validation ==="
+PROM_IMAGE="prom/prometheus:v3.13.7"
 if command -v promtool >/dev/null 2>&1; then
-  promtool check rules prometheus/rules/*.yml config/alert_rules.yml.example staging/prometheus/alerts/*.yml
-  promtool check config staging/prometheus/prometheus.yml
-elif command -v docker >/dev/null 2>&1 && docker image inspect prom/prometheus:v3.13.7 >/dev/null 2>&1; then
-  docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint promtool \
-    -v "$REPO_ROOT:/repo:ro" prom/prometheus:v3.13.7 \
-    check rules /repo/prometheus/rules/linux-alerts.yml /repo/prometheus/rules/windows-alerts.yml /repo/prometheus/rules/proxmox-alerts.yml /repo/config/alert_rules.yml.example
-  docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint promtool \
-    -v "$REPO_ROOT/staging/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.7 \
-    check config /etc/prometheus/prometheus.yml
+  PROMTOOL=(promtool); REPO="$REPO_ROOT"
+elif command -v docker >/dev/null 2>&1 && docker image inspect "$PROM_IMAGE" >/dev/null 2>&1; then
+  PROMTOOL=(docker run --rm --pull never --network none --user "$(id -u):$(id -g)" --entrypoint promtool
+            -v "$REPO_ROOT:/repo:ro"
+            -v "$REPO_ROOT/prometheus/rules:/etc/prometheus/rules:ro"
+            -v "$REPO_ROOT/deploy:/etc/prometheus/targets:ro"
+            -v "$REPO_ROOT/staging/prometheus/alerts:/etc/prometheus/alerts:ro"
+            -v "$REPO_ROOT/staging/prometheus/file_sd:/etc/prometheus/file_sd:ro"
+            "$PROM_IMAGE")
+  REPO="/repo"
 else
-  echo "SKIPPED: neither promtool nor local prom/prometheus:v3.13.7 image available"
+  PROMTOOL=()
+  echo "SKIPPED: neither promtool nor local $PROM_IMAGE image available"
+fi
+if [ "${#PROMTOOL[@]}" -gt 0 ]; then
+  RULE_FILES=()
+  for f in prometheus/rules/*-alerts.yml config/alert_rules.yml.example staging/prometheus/alerts/*-alerts.yml; do
+    RULE_FILES+=("$REPO/$f")
+  done
+  "${PROMTOOL[@]}" check rules "${RULE_FILES[@]}"
+  "${PROMTOOL[@]}" test rules "$REPO"/tests/prometheus/alerts_test.yml
+  # Config checks need the rule files at /etc/prometheus (provided by the container mounts).
+  if [ "$REPO" = "/repo" ]; then
+    "${PROMTOOL[@]}" check config "$REPO"/config/prometheus.yml.example
+    "${PROMTOOL[@]}" check config "$REPO"/staging/prometheus/prometheus.yml
+  else
+    echo "SKIPPED: config checks require the container mounts (run without a host promtool)"
+  fi
 fi
 
 echo "=== ALL OFFLINE VALIDATION CHECKS COMPLETED ==="

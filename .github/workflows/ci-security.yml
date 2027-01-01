@@ -36,11 +36,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
-          python -m pip install bandit pip-audit
+          python -m pip install bandit pip-audit ruff
 
       - name: Run complete offline validation
         run: |
           bash scripts/validate_all.sh
+
+      - name: Lint
+        run: |
+          ruff check src tests staging scripts
 
       - name: Run Bandit security scan
         run: |
@@ -58,25 +62,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate Prometheus alert rules
+      - name: Validate alert rules, rule unit tests and configurations
         run: |
-          docker run --rm --network none \
-            --entrypoint promtool \
-            -v "$GITHUB_WORKSPACE:/repo:ro" \
-            prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9 \
-            check rules \
-            /repo/prometheus/rules/linux-alerts.yml \
-            /repo/prometheus/rules/windows-alerts.yml \
-            /repo/prometheus/rules/proxmox-alerts.yml \
-            /repo/config/alert_rules.yml.example \
-            /repo/staging/prometheus/alerts/linux-alerts.yml \
-            /repo/staging/prometheus/alerts/windows-alerts.yml \
-            /repo/staging/prometheus/alerts/proxmox-alerts.yml
-
-      - name: Validate staging Prometheus configuration
-        run: |
-          docker run --rm --network none \
-            --entrypoint promtool \
-            -v "$GITHUB_WORKSPACE/staging/prometheus:/etc/prometheus:ro" \
-            prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9 \
-            check config /etc/prometheus/prometheus.yml
+          prom() {
+            docker run --rm --network none --entrypoint promtool \
+              -v "$GITHUB_WORKSPACE:/repo:ro" \
+              -v "$GITHUB_WORKSPACE/prometheus/rules:/etc/prometheus/rules:ro" \
+              -v "$GITHUB_WORKSPACE/deploy:/etc/prometheus/targets:ro" \
+              -v "$GITHUB_WORKSPACE/staging/prometheus/alerts:/etc/prometheus/alerts:ro" \
+              -v "$GITHUB_WORKSPACE/staging/prometheus/file_sd:/etc/prometheus/file_sd:ro" \
+              prom/prometheus@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9 "$@"
+          }
+          rules=()
+          for f in prometheus/rules/*-alerts.yml config/alert_rules.yml.example staging/prometheus/alerts/*-alerts.yml; do
+            rules+=("/repo/$f")
+          done
+          prom check rules "${rules[@]}"
+          prom test rules /repo/tests/prometheus/alerts_test.yml
+          prom check config /repo/config/prometheus.yml.example
+          prom check config /repo/staging/prometheus/prometheus.yml

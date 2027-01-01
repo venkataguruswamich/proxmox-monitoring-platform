@@ -26,9 +26,8 @@
 | Linux | `node_boot_time_seconds` | `node_exporter` | `1.10.2` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
 | Linux | `node_load1`, `node_uname_info` | `node_exporter` | `1.10.2` | **ASSUMED** (`node_uname_info` in missing-metric mock only) | **NOT VERIFIED** live |
 | Windows | `windows_cpu_time_total` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
-| Windows | `windows_os_physical_memory_free_bytes` | `windows_exporter` | Pre-0.29 / alias on 0.29+ | **MOCK-VERIFIED** | **NOT VERIFIED** live |
-| Windows | `windows_cs_physical_memory_bytes` | `windows_exporter` | Pre-0.29 / alias on 0.29+ | **MOCK-VERIFIED** | **NOT VERIFIED** live |
-| Windows | `windows_os_physical_memory_total_bytes` | `windows_exporter` | Version-dependent (`v0.29+` uses `windows_memory_*`) | **ASSUMED** | **NOT VERIFIED** live |
+| Windows | `windows_memory_available_bytes` | `windows_exporter` | 0.29.2 `memory` collector (legacy fallback: `windows_os_physical_memory_free_bytes`) | **SOURCE-VERIFIED** | **NOT VERIFIED** live |
+| Windows | `windows_memory_physical_total_bytes` | `windows_exporter` | 0.29.2 `memory` collector (legacy fallback: `windows_cs_physical_memory_bytes`) | **SOURCE-VERIFIED** | **NOT VERIFIED** live |
 | Windows | `windows_logical_disk_free_bytes`, `windows_logical_disk_size_bytes` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
 | Windows | `windows_net_bytes_received_total`, `windows_net_bytes_sent_total` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |
 | Windows | `windows_system_system_up_time` | `windows_exporter` | `0.29.x` | **MOCK-VERIFIED** | **NOT VERIFIED** live |

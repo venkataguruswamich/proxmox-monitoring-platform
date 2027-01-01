@@ -197,13 +197,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow removing stale targets for reachable hosts (default preserves existing targets)",
     )
+    sync_p.add_argument(
+        "--file-mode",
+        default="644",
+        choices=("644", "640", "600"),
+        help="Permissions of target files (default 644 so Prometheus can read them)",
+    )
     sd_p = sub.add_parser(
         "sync-dashboards", help="Generate and sync Grafana dashboards (UID-stable)"
     )
     sd_p.add_argument("--grafana-url", help="Override Grafana URL from config")
     sd_p.add_argument("--output-dir", default="grafana", help="Directory for generated dashboard JSON files")
     sd_p.add_argument("--registry", default="grafana/registry.json", help="Managed dashboard ownership registry path")
-    sd_p.add_argument("--datasource-uid", default=DEFAULT_DATASOURCE_UID, help="Existing Prometheus datasource UID")
+    sd_p.add_argument("--datasource-uid", default=DEFAULT_DATASOURCE_UID, help="Pin a Prometheus datasource UID (default: selectable ${datasource} variable)")
     sd_p.add_argument("--backup-dir", default="backups", help="Backup destination directory")
     sd_p.add_argument("--include-individual-vms", action="store_true", help="Generate individual QEMU VM dashboards")
     sd_p.add_argument("--inventory-json", help="Local JSON inventory report fixture used when --include-individual-vms is set")
@@ -703,6 +709,7 @@ def _cmd_sync_targets(args: argparse.Namespace, logger, redactor) -> int:
             backup_dir=args.backup_dir,
             dry_run=args.dry_run,
             allow_remove=args.allow_remove,
+            file_mode=int(args.file_mode, 8),
         )
     except (TargetSyncError, ValueError, OSError) as exc:
         logger.error("sync-targets failed: %s", exc)

@@ -1,0 +1,12 @@
+# Adds this project's rules, target files and dashboards to the existing Compose stack.
+# Copy to /opt/monitoring/compose.override.yml (never overwrite an existing one; merge instead).
+# Paths are relative to the Compose project directory.
+services:
+  prometheus:
+    volumes:
+      - ./pmp/rules:/etc/prometheus/rules:ro
+      - ./pmp/targets:/etc/prometheus/targets:ro
+  grafana:
+    volumes:
+      - ./pmp/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/pmp.yml:ro
+      - ./pmp/dashboards:/var/lib/grafana/dashboards/pmp:ro

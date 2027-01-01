@@ -1,49 +1,227 @@
+# All alert rules in one file. GENERATED from src/proxmox_mon/alert_rules.py.
+# Load EITHER this file OR prometheus/rules/*.yml, never both (alerts would fire twice).
 groups:
-  - name: proxmox_host_alerts
-    rules:
-      - alert: ProxmoxHostDown
-        expr: up{job="proxmox-pve"} == 0
-        for: 2m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Proxmox host {{ $labels.host_id }} ({{ $labels.instance }}) unreachable"
-          description: "PVE Exporter scrape has failed for more than 2 minutes."
-
-      - alert: ProxmoxHostHighCPU
-        expr: (pve_cpu_usage_ratio{id=~"node/.*"} * 100) > 90
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: "High CPU on Proxmox host {{ $labels.host_id }}"
-          description: "Host CPU usage has been above 90% for 10 minutes."
-
-      - alert: ProxmoxHostHighMemory
-        expr: (pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes{id=~"node/.*"} * 100) > 90
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: "High RAM on Proxmox host {{ $labels.host_id }}"
-          description: "Host memory usage has been above 90% for 10 minutes."
-
-  - name: proxmox_guest_alerts
-    rules:
-      - alert: GuestExporterDown
-        expr: up{job=~"proxmox-(linux|windows)"} == 0
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Guest exporter down for {{ $labels.vm_name }} (VMID {{ $labels.vmid }})"
-          description: "Verify whether the VM is intentionally stopped before escalating."
-
-      - alert: GuestExporterStaleMetrics
-        expr: (time() - timestamp(up{job=~"proxmox-(linux|windows)"})) > 300
-        for: 2m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Stale metrics for {{ $labels.vm_name }} (VMID {{ $labels.vmid }})"
-          description: "No fresh scrape sample received in over 5 minutes."
+- name: proxmox_linux_guest_alerts
+  rules:
+  - alert: LinuxInstanceDown
+    expr: up{job="proxmox-linux"} == 0 unless on (host_id, guest_id) label_replace(pve_up{job="proxmox-pve",id=~"qemu/.*"}
+      == 0, "guest_id", "vm-$1", "id", "qemu/(.*)")
+    for: 5m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: 'Linux guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id
+        }})'
+      description: Node Exporter target {{ $labels.instance }} on host {{ $labels.host_id
+        }} has been unreachable for more than 5m. Suppressed when Proxmox reports
+        the VM stopped; check the exporter service, guest firewall and network.
+  - alert: LinuxHighCPUUsage
+    expr: 100 - (avg by (instance, host_id, guest_id, vm_name) (rate(node_cpu_seconds_total{mode="idle",job="proxmox-linux"}[5m]))
+      * 100) > 85.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: High CPU on Linux guest {{ $labels.vm_name }}
+      description: CPU usage exceeded 85.0% for 10m.
+  - alert: LinuxHighMemoryUsage
+    expr: (1 - (node_memory_MemAvailable_bytes{job="proxmox-linux"} / node_memory_MemTotal_bytes{job="proxmox-linux"}))
+      * 100 > 90.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: High memory usage on Linux guest {{ $labels.vm_name }}
+      description: Memory usage exceeded 90.0% for 10m.
+  - alert: LinuxLowFilesystemSpace
+    expr: (node_filesystem_avail_bytes{job="proxmox-linux",fstype!~"tmpfs|overlay|squashfs"}
+      / node_filesystem_size_bytes{job="proxmox-linux",fstype!~"tmpfs|overlay|squashfs"})
+      * 100 < 15.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: linux
+    annotations:
+      summary: Low filesystem space on Linux guest {{ $labels.vm_name }} ({{ $labels.mountpoint
+        }})
+      description: Available filesystem space dropped below 15.0%.
+- name: proxmox_windows_guest_alerts
+  rules:
+  - alert: WindowsInstanceDown
+    expr: up{job="proxmox-windows"} == 0 unless on (host_id, guest_id) label_replace(pve_up{job="proxmox-pve",id=~"qemu/.*"}
+      == 0, "guest_id", "vm-$1", "id", "qemu/(.*)")
+    for: 5m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: 'Windows guest exporter down: {{ $labels.vm_name }} ({{ $labels.guest_id
+        }})'
+      description: Windows Exporter target {{ $labels.instance }} on host {{ $labels.host_id
+        }} has been unreachable. Suppressed when Proxmox reports the VM stopped; check
+        the exporter service, guest firewall and network.
+  - alert: WindowsHighCPUUsage
+    expr: 100 - (avg by (instance, host_id, guest_id, vm_name) (rate(windows_cpu_time_total{mode="idle",job="proxmox-windows"}[5m]))
+      * 100) > 85.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: High CPU on Windows guest {{ $labels.vm_name }}
+      description: CPU usage exceeded 85.0% for 10m.
+  - alert: WindowsHighMemoryUsage
+    expr: (1 - (windows_memory_available_bytes{job="proxmox-windows"} / windows_memory_physical_total_bytes{job="proxmox-windows"}))
+      * 100 > 90.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: High memory usage on Windows guest {{ $labels.vm_name }}
+      description: Memory usage exceeded 90.0% for 10m. Metric names verified against
+        windows_exporter 0.29.2 source (memory collector).
+  - alert: WindowsLowDiskSpace
+    expr: (windows_logical_disk_free_bytes{job="proxmox-windows",volume!~"HarddiskVolume.*"}
+      / windows_logical_disk_size_bytes{job="proxmox-windows",volume!~"HarddiskVolume.*"})
+      * 100 < 15.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: windows
+    annotations:
+      summary: Low disk space on Windows guest {{ $labels.vm_name }} ({{ $labels.volume
+        }})
+      description: Free disk space dropped below 15.0%.
+- name: proxmox_host_monitoring_alerts
+  rules:
+  - alert: ProxmoxNodeExporterDown
+    expr: up{job="proxmox-nodes"} == 0
+    for: 5m
+    labels:
+      severity: critical
+      os_family: proxmox_node
+    annotations:
+      summary: 'Proxmox node exporter unavailable: {{ $labels.host_id }} ({{ $labels.node_name
+        }})'
+      description: Node exporter target {{ $labels.instance }} is down. This alone
+        does not prove the host is down.
+  - alert: PveExporterDown
+    expr: up{job="pve-exporter"} == 0
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: pve-exporter service unavailable ({{ $labels.instance }})
+      description: Prometheus cannot scrape the pve-exporter itself. Proxmox host
+        state is unknown; check the exporter service first.
+  - alert: ProxmoxMonitoringTargetDown
+    expr: up{job="proxmox-pve"} == 0 unless on (host_id) (up{job="proxmox-nodes"}
+      == 0) unless on () (up{job="pve-exporter"} == 0)
+    for: 2m
+    labels:
+      severity: warning
+      os_family: proxmox_node
+    annotations:
+      summary: 'Proxmox API collection failing: {{ $labels.host_id }}'
+      description: pve-exporter cannot collect from {{ $labels.instance }}. Check
+        API token, permissions, TLS and port 8006. This does not prove the host is
+        down.
+  - alert: ProxmoxHostDown
+    expr: up{job="proxmox-pve"} == 0 and on (host_id) (up{job="proxmox-nodes"} ==
+      0) unless on () (up{job="pve-exporter"} == 0)
+    for: 2m
+    labels:
+      severity: critical
+      os_family: proxmox_node
+    annotations:
+      summary: Proxmox host {{ $labels.host_id }} appears unreachable
+      description: 'Both the API collection and the host node_exporter are failing
+        from the monitoring server. Confirm via console/IPMI: a network fault between
+        the two looks the same.'
+  - alert: ProxmoxHostHighCPU
+    expr: pve_cpu_usage_ratio{id=~"node/.*"} * 100 > 90.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: proxmox_node
+    annotations:
+      summary: High CPU on Proxmox host {{ $labels.host_id }}
+      description: Host CPU usage above 90.0% for 10m. Check guest load on this node.
+  - alert: ProxmoxHostHighMemory
+    expr: pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes{id=~"node/.*"}
+      * 100 > 90.0
+    for: 10m
+    labels:
+      severity: warning
+      os_family: proxmox_node
+    annotations:
+      summary: High memory on Proxmox host {{ $labels.host_id }}
+      description: Host memory usage above 90.0% for 10m. Review guest memory allocation.
+  - alert: ProxmoxStorageHighUsage
+    expr: pve_disk_usage_bytes{id=~"storage/.*"} / (pve_disk_size_bytes{id=~"storage/.*"}
+      > 0) * 100 > 85.0
+    for: 15m
+    labels:
+      severity: warning
+      os_family: proxmox_node
+    annotations:
+      summary: Storage {{ $labels.id }} on {{ $labels.host_id }} is filling up
+      description: Proxmox storage usage above 85.0%. Free space or extend the storage
+        before guests fail to write.
+- name: proxmox_guest_monitoring_alerts
+  rules:
+  - alert: GuestExporterStaleMetrics
+    expr: "(\n  group by (job, instance, host_id, guest_id, vm_name) (present_over_time(up{job=~\"\
+      proxmox-(linux|windows)\"}[24h]))\n  unless on (host_id, guest_id) up{job=~\"\
+      proxmox-(linux|windows)\"}\n  and on (host_id, guest_id) label_replace(pve_up{job=\"\
+      proxmox-pve\",id=~\"qemu/.*\"} == 1, \"guest_id\", \"vm-$1\", \"id\", \"qemu/(.*)\"\
+      )\n)\nor group by (job, instance, host_id, guest_id, vm_name) (up{job=\"proxmox-linux\"\
+      } == 1 unless on (job, instance) node_cpu_seconds_total)\nor group by (job,\
+      \ instance, host_id, guest_id, vm_name) (up{job=\"proxmox-windows\"} == 1 unless\
+      \ on (job, instance) windows_cpu_time_total)\n"
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Guest metrics missing for {{ $labels.vm_name }} ({{ $labels.guest_id
+        }})
+      description: Either a previously monitored guest that Proxmox reports running
+        no longer has a scrape target, or its exporter answers without CPU metrics.
+        Check file_sd output and exporter collectors.
+- name: prometheus_monitoring_alerts
+  rules:
+  - alert: PrometheusTargetMissing
+    expr: group by (job, instance, host_id) (present_over_time(up{job!~"proxmox-(linux|windows)"}[1h]))
+      unless on (job, instance) up
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Scrape target disappeared: {{ $labels.job }} / {{ $labels.instance
+        }}'
+      description: A target seen in the last hour is no longer configured or discovered.
+        Check file_sd files; expected after an intentional removal (clears within
+        1h).
+  - alert: PrometheusScrapeFailure
+    expr: up{job!~"proxmox-(linux|windows|nodes|pve)|pve-exporter"} == 0 or changes(up[15m])
+      >= 4
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Scrapes failing: {{ $labels.job }} / {{ $labels.instance }}'
+      description: A target without a dedicated down alert is down, or any target
+        is flapping (4+ state changes in 15m). Inspect the Prometheus targets page.
+  - alert: PrometheusScrapeDurationHigh
+    expr: scrape_duration_seconds > 8.0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Slow scrape: {{ $labels.job }} / {{ $labels.instance }}'
+      description: Scrapes take over 8.0s, close to the 10s timeout. Check exporter
+        load and network latency.

@@ -29,6 +29,7 @@ _KNOWN_JOBS = frozenset(
     {
         "prometheus",
         "grafana",
+        "pve-exporter",
         "proxmox-pve",
         "proxmox-nodes",
         "proxmox-linux",

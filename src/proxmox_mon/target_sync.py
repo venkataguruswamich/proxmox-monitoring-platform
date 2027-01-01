@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .fs_utils import (
-    SENSITIVE_FILE_MODE,
+    SHARED_DIR_MODE,
+    SHARED_FILE_MODE,
     atomic_write_text,
     create_backup,
     ensure_not_symlink,
-    ensure_private_dir,
+    ensure_output_dir,
 )
 from .target_generator import MANAGED_TARGET_FILES, TargetGenerationResult
 
@@ -178,6 +180,7 @@ def sync_targets(
     backup_dir: Path | str = "backups",
     dry_run: bool = True,
     allow_remove: bool = False,
+    file_mode: int = SHARED_FILE_MODE,
 ) -> SyncPlan:
     """Diff and optionally apply managed Prometheus file_sd target files safely.
 
@@ -227,13 +230,14 @@ def sync_targets(
             applied=False,
         )
 
-    ensure_private_dir(out_dir, 0o700)
+    ensure_output_dir(out_dir, SHARED_DIR_MODE)
     backups: list[str] = []
 
     for fname in MANAGED_TARGET_FILES:
         diff = diffs[fname]
         target_path = out_dir / fname
         if target_path.exists() and not diff.has_changes:
+            os.chmod(ensure_not_symlink(target_path), file_mode)
             continue
 
         # Validate final merged JSON before creating backup or replacing target file.
@@ -246,7 +250,7 @@ def sync_targets(
             bak = create_backup(target_path, backup_dir, label=f"pre-sync-{fname}")
             backups.append(str(bak))
 
-        atomic_write_text(target_path, rendered, mode=SENSITIVE_FILE_MODE)
+        atomic_write_text(target_path, rendered, mode=file_mode)
 
     return SyncPlan(
         output_dir=str(out_dir),

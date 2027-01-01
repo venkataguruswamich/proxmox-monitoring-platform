@@ -1,0 +1,34 @@
+groups:
+- name: prometheus_monitoring_alerts
+  rules:
+  - alert: PrometheusTargetMissing
+    expr: group by (job, instance, host_id) (present_over_time(up{job!~"proxmox-(linux|windows)"}[1h]))
+      unless on (job, instance) up
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Scrape target disappeared: {{ $labels.job }} / {{ $labels.instance
+        }}'
+      description: A target seen in the last hour is no longer configured or discovered.
+        Check file_sd files; expected after an intentional removal (clears within
+        1h).
+  - alert: PrometheusScrapeFailure
+    expr: up{job!~"proxmox-(linux|windows|nodes|pve)|pve-exporter"} == 0 or changes(up[15m])
+      >= 4
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Scrapes failing: {{ $labels.job }} / {{ $labels.instance }}'
+      description: A target without a dedicated down alert is down, or any target
+        is flapping (4+ state changes in 15m). Inspect the Prometheus targets page.
+  - alert: PrometheusScrapeDurationHigh
+    expr: scrape_duration_seconds > 8.0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: 'Slow scrape: {{ $labels.job }} / {{ $labels.instance }}'
+      description: Scrapes take over 8.0s, close to the 10s timeout. Check exporter
+        load and network latency.
