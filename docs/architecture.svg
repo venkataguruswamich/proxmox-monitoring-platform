@@ -184,9 +184,9 @@
 <path d="M1196 545L1322 792" fill="none" stroke="#ff7ab6" stroke-opacity=".2" stroke-width="7" stroke-linejoin="round"/>
 <path class="planned" d="M1196 545L1322 792" fill="none" stroke="#ff7ab6" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#aff7ab6)"/>
 <text x="1270" y="660" font-size="12.5" fill="#ff7ab6" font-weight="600" text-anchor="start">alerts</text>
-<path d="M960 768L1062 570" fill="none" stroke="#3ddc97" stroke-opacity=".2" stroke-width="7" stroke-linejoin="round"/>
-<path class="flow" d="M960 768L1062 570" fill="none" stroke="#3ddc97" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a3ddc97)"/>
-<text x="985" y="735" font-size="12.5" fill="#3ddc97" font-weight="600" text-anchor="start">target files</text>
+<path d="M980 800H1025V600L1050 573" fill="none" stroke="#3ddc97" stroke-opacity=".2" stroke-width="7" stroke-linejoin="round"/>
+<path class="flow" d="M980 800H1025V600L1050 573" fill="none" stroke="#3ddc97" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a3ddc97)"/>
+<text x="1037" y="735" font-size="12.5" fill="#3ddc97" font-weight="600" text-anchor="start">target files</text>
 <path d="M831 800H735V1115H22V180H34" fill="none" stroke="#3ddc97" stroke-opacity=".2" stroke-width="7" stroke-linejoin="round"/>
 <path class="flow" d="M831 800H735V1115H22V180H34" fill="none" stroke="#3ddc97" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a3ddc97)"/>
 <text x="500" y="1138" font-size="12.5" fill="#3ddc97" font-weight="600" text-anchor="middle">CLI discovery: GET-only calls to the Proxmox API</text>
