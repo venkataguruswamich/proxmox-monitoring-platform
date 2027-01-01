@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-01 (production deployment guide checked against the live server)
+- Fixed: `deploy/proxmox-nodes.json` lacked `node_name` and `environment`, so Node Overview would be empty.
+- Fixed: the guide ignored existing scrape jobs, the UFW rule needed for a local node_exporter, and the
+  retention flags already set.
+- Added: `deploy/merge_prometheus.py` with tests.
+
 ## 2026-12-31 (Stages 7B to 8 preparation)
 - Fixed: generated target, rule and dashboard files were `0600`; existing output directories were
   re-permissioned; rollback could leave a restored file unreadable.

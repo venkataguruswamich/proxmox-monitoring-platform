@@ -50,7 +50,7 @@ standalone **Proxmox VE** hosts and their **Linux** and **Windows** virtual mach
 | windows_exporter | 0.29.2 | Windows service on Windows guests |
 | Python CLI `proxmox-mon` | this repository | On demand |
 
-**State on 2026-12-31:** Grafana and pve-exporter were running; **Prometheus had been stopped since
+**State on 2027-01-01:** Grafana and pve-exporter were running; **Prometheus had been stopped since
 2026-12-29 15:26 UTC**; no node has this project's exporters. Nothing from this repository is deployed.
 
 ```mermaid
@@ -136,6 +136,9 @@ sudo ufw allow from 192.168.10.23 to any port 9100 proto tcp
 sudo ufw status numbered
 ```
 
+`EXFSERGRAFANL1` itself **runs UFW**. Its own node_exporter needs the extra rule in step 7 of 2.4,
+because Prometheus connects from the Docker network, not from `192.168.10.23`.
+
 Do not enable a firewall that is currently off without first allowing SSH. Ports published by
 Docker (3000, 9090) **bypass UFW**: restrict who can reach them on the network, or keep them bound
 to a management address. Prometheus has no login.
@@ -196,16 +199,24 @@ Roll back:
 
 ```bash
 ssh $OPT $NODE "bash $R/pve_node.sh rollback && rm -rf $R"
-rm -rf "$W"
+ssh $OPT $NODE "sed -i --follow-symlinks '/ pmp-stage8$/d' /root/.ssh/authorized_keys"   # remove the temporary key
+rm -rf "$W" ~/.ssh/pmp_stage8 ~/.ssh/pmp_stage8.pub
 ```
 
 ### 2.4 Stage 10 — Production Deployment (`192.168.10.23`)
 
 This **updates the existing Compose stack** in `/opt/monitoring`; it does not install a second one.
-The service names `prometheus`, `grafana` and `pve-exporter` match the running containers; the
-contents of the Compose files have not been reviewed, so read each output before continuing.
+Run the steps in one shell, one block at a time; `sudo` asks for your password. Read-only
+inspection on 2027-01-01 found:
 
-**Step 1: look first.** Find out why Prometheus was stopped before starting it.
+- Services `prometheus`, `grafana`, `pve-exporter` in `docker-compose.yml`, with no override file.
+- `prometheus.yml` has the jobs `prometheus`, `ubuntu-servers` and `proxmox`, and no rule files.
+- Retention is already `15d` / `20GB`.
+- The Grafana datasource is `Prometheus` (`http://prometheus:9090`).
+- Prometheus exited cleanly after a stop signal (`SIGTERM`) on 2026-12-29 15:26 UTC; the last log
+  lines show no error. Confirm with whoever stopped it before starting it.
+
+**Step 1: look first.** Check that nothing has changed since the inspection above.
 
 ```bash
 cd /opt/monitoring
@@ -240,22 +251,48 @@ sudo install -m 644 $REPO/deploy/*.json $P/targets/
 sudo cp -n $REPO/deploy/compose.override.yml /opt/monitoring/compose.override.yml
 ```
 
-Edit `$P/targets/*.json`: set real `host_id` values, set `exporter_module` to a module name that
-exists in `proxmox-exporter/pve.yml`, and list only nodes that already have node_exporter.
-Each new node needs its token in that `pve.yml` (mode 0600, owned by the exporter's user) and the
-same CA trust. Guest targets go into `linux.json` / `windows.json` (or use
-`proxmox-mon sync-targets --output-dir`).
+The shipped target files list all three nodes. **Replace them** so that only prepared nodes are
+scraped; here that is the Stage 8 node. `node_name` is what the Node Overview dashboard shows: set it
+to the node's hostname.
 
-**Step 4: merge the Prometheus configuration.** Edit `/opt/monitoring/prometheus/prometheus.yml`
-and add `rule_files` and the scrape jobs from
-[`config/prometheus.yml.example`](config/prometheus.yml.example). Keep existing jobs. Then
-validate **before** starting:
+```bash
+echo '[{"targets": ["192.168.10.6"], "labels": {"host_id": "pve-6", "exporter_module": "default"}}]' \
+  | sudo tee $P/targets/pve_hosts.json
+echo '[{"targets": ["192.168.10.6:9100"], "labels": {"host_id": "pve-6", "node_name": "pve-6", "environment": "production"}}]' \
+  | sudo tee $P/targets/proxmox-nodes.json
+```
+
+`exporter_module` must name a module in `/opt/monitoring/proxmox-exporter/pve.yml`. Standalone nodes
+have separate tokens, so `.4` and `.5` each need their own module (for example `pve-4`, `pve-5`) and
+their CA appended to `proxmox-exporter/certs/pve-root-ca.pem`, followed by
+`sudo docker compose up -d --force-recreate pve-exporter`. Keep `pve.yml` at mode 0600, owned by
+UID 101. Guest targets go into `linux.json` / `windows.json`.
+
+**Step 4: merge the Prometheus configuration.** The script keeps existing jobs and global settings,
+adds the project's jobs and rule files, and drops the old `proxmox` job, which `proxmox-pve`
+replaces (otherwise `.6` is scraped twice). Comments are not preserved; the original is in `$B`.
 
 ```bash
 cd /opt/monitoring
+M=$(mktemp -u)
+python3 $REPO/deploy/merge_prometheus.py prometheus/prometheus.yml \
+  $REPO/config/prometheus.yml.example "$M" --drop proxmox
+diff prometheus/prometheus.yml "$M"           # review
+cp "$M" prometheus/prometheus.yml && rm "$M"  # cp keeps the file the container mounts
 sudo docker compose config -q
 sudo docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
 ```
+
+The merge prints:
+
+```text
+jobs: prometheus, ubuntu-servers, pve-exporter, proxmox-pve, proxmox-linux, proxmox-windows, proxmox-nodes
+```
+
+Do not continue unless `promtool` prints `SUCCESS`. The Linux alerts and dashboard cover only the
+`proxmox-linux` job. To include the existing `ubuntu-servers` host, add its address to
+`targets/linux.json` (with the labels shown in step 7) and rerun the merge with
+`--drop ubuntu-servers` as well.
 
 **Step 5: start and check.**
 
@@ -267,22 +304,65 @@ curl -s http://192.168.10.23:3000/api/health
 curl -s 'http://192.168.10.23:9090/api/v1/query?query=up' | python3 -m json.tool
 ```
 
-**Step 6: node exporters.** Each further node and each Linux guest gets node_exporter as a systemd
-service. For a Proxmox node, repeat 2.3 with `NODE_IP=<node ip>` set on the `pve_node.sh` commands.
-For guests and Windows, see
+**Step 6: node exporters on other nodes and guests.** For a Proxmox node, repeat 2.3 with
+`NODE=root@` set to its address, prefix each remote `pve_node.sh` command with `NODE_IP=` and that
+address, and set `TARGET=` to it for `verify_live.sh`. Then add the node to the two target files.
+For Linux guests and Windows, see
 [docs/deployment-guide.md](docs/deployment-guide.md#phase-c--linux-exporters).
 
-**Self-monitoring of `EXFSERGRAFANL1`:** install node_exporter the same way as on a Linux guest,
-listening on `192.168.10.23:9100`, and add it to `targets/linux.json` with
-`host_id` and `guest_id` labels of your choice.
+**Step 7: node_exporter on `EXFSERGRAFANL1` (systemd).**
+
+```bash
+ss -H -ltn 'sport = :9100'        # must print nothing
+V=1.10.2; cd "$(mktemp -d)"
+curl -fLO https://github.com/prometheus/node_exporter/releases/download/v$V/node_exporter-$V.linux-amd64.tar.gz
+echo "c46e5b6f53948477ff3a19d97c58307394a29fe64a01905646f026ddc32cb65b  node_exporter-$V.linux-amd64.tar.gz" | sha256sum -c
+tar xzf node_exporter-$V.linux-amd64.tar.gz
+sudo install -m 755 node_exporter-$V.linux-amd64/node_exporter /usr/local/bin/node_exporter
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin node_exporter
+printf '%s\n' '[Unit]' 'Description=Prometheus node_exporter' \
+  'After=network-online.target docker.service' 'Wants=network-online.target' '' \
+  '[Service]' 'User=node_exporter' \
+  'ExecStart=/usr/local/bin/node_exporter --web.listen-address=192.168.10.23:9100' \
+  'Restart=on-failure' 'NoNewPrivileges=true' 'ProtectSystem=strict' 'ProtectHome=read-only' '' \
+  '[Install]' 'WantedBy=multi-user.target' | sudo tee /etc/systemd/system/node_exporter.service
+sudo systemctl daemon-reload && sudo systemctl enable --now node_exporter
+systemctl status node_exporter --no-pager
+
+# allow Prometheus, which connects from the Compose network
+SUBNET=$(sudo docker network inspect monitoring_monitoring --format '{{(index .IPAM.Config 0).Subnet}}')
+sudo ufw allow from "$SUBNET" to 192.168.10.23 port 9100 proto tcp
+
+echo '[{"targets": ["192.168.10.23:9100"], "labels": {"host_id": "monitoring", "guest_id": "exfsergrafanl1", "vm_name": "EXFSERGRAFANL1", "environment": "production"}}]' \
+  | sudo tee /opt/monitoring/pmp/targets/linux.json
+```
+
+Prometheus picks up target files within 60 seconds. To remove this exporter:
+
+```bash
+sudo systemctl disable --now node_exporter
+sudo rm /etc/systemd/system/node_exporter.service /usr/local/bin/node_exporter
+sudo userdel node_exporter && sudo systemctl daemon-reload
+sudo ufw status numbered          # then run: sudo ufw delete, with the number of the 9100 rule
+echo '[]' | sudo tee /opt/monitoring/pmp/targets/linux.json
+```
+
+**Step 8: Python CLI (optional, no service).**
+
+```bash
+cd $REPO
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
+.venv/bin/proxmox-mon --config config/hosts.example.yaml health-check
+```
 
 **Rollback**
 
 ```bash
 cd /opt/monitoring
+B=/var/backups/pmp-YYYYmmddTHHMMSSZ       # set to the directory printed in step 2
 sudo rm compose.override.yml             # only if you created it in step 3
 sudo tar xzf $B/config.tgz -C /opt        # restores the previous configuration
-sudo docker compose up -d
+sudo docker compose up -d --force-recreate
 sudo docker compose stop prometheus       # only if you want it stopped, as before the change
 ```
 
@@ -348,7 +428,8 @@ can legitimately read `0`.
 ### A service fails to start
 
 ```bash
-sudo journalctl -u pmp-node-exporter -n 50 --no-pager     # exporters (systemd)
+sudo journalctl -u pmp-node-exporter -n 50 --no-pager     # any unit: -u <service>; this one is a Proxmox node
+sudo journalctl -u node_exporter -n 50 --no-pager         # monitoring server and guests
 sudo journalctl -u docker -n 50 --no-pager                # Docker itself
 sudo docker compose ps -a; sudo docker compose logs --tail 50 prometheus
 ```
@@ -366,13 +447,10 @@ df -h /; sudo docker system df -v | grep -E 'prometheus_data|grafana_data'
 sudo docker inspect prometheus --format '{{json .Config.Cmd}}'     # current flags
 ```
 
-**Retention:** add these to the Prometheus `command` in the Compose file, keeping its existing
-flags, then `sudo docker compose up -d prometheus`:
-
-```yaml
-- --storage.tsdb.retention.time=30d
-- --storage.tsdb.retention.size=40GB
-```
+**Retention:** the Compose file already sets `--storage.tsdb.retention.time=15d` and
+`--storage.tsdb.retention.size=20GB`. To free space or keep more history, **change those two values**
+(do not add a second copy), then `sudo docker compose up -d prometheus`. Lowering either one deletes
+older data permanently.
 
 **WAL corruption** (logs show `corruption` or `invalid record` and Prometheus will not start). Moving
 the WAL **loses the most recent samples (roughly the last 2 to 3 hours)**, so back up first:
@@ -444,12 +522,14 @@ PASS VM metrics
 
 ### Screenshots to capture as proof
 
-- [ ] Prometheus `http://192.168.10.23:9090/targets`: every target `UP`
+- [ ] Prometheus `http://192.168.10.23:9090/targets`: every target `UP`. After steps 1 to 7 these are
+      `prometheus`, `ubuntu-servers`, `pve-exporter`, `proxmox-pve` (`.6`), `proxmox-nodes` (`.6`)
+      and `proxmox-linux` (this server); `proxmox-windows` is empty
 - [ ] Prometheus `/rules`: 19 rules in healthy state
 - [ ] Prometheus `/alerts`: rules listed; any firing alert explained
 - [ ] Grafana **Connections → Data sources → Test**: success
 - [ ] Grafana **Proxmox Infrastructure Overview**: panels populated for every node
-- [ ] Grafana **Node Overview**, **Linux VMs**, **Windows VMs** with a real host selected
+- [ ] Grafana **Node Overview**, **Linux VMs**, **Windows VMs** with a real host selected (Windows stays empty until a guest is added)
 - [ ] Grafana **Prometheus Monitoring** and **Exporter Health**
 
 Alerts notify nobody until Alertmanager is deployed
@@ -498,6 +578,7 @@ clustered Proxmox, automated remote installation.
 | `grafana/` | Grafana assets | `dashboards/` (generated, 6 files), `provisioning/` examples |
 | `staging/` | Localhost-only Compose stack | mock exporters, safety guard, its own tests |
 | `tests/` | Tests | unit tests, `fixtures/metrics/`, `prometheus/alerts_test.yml`, `integration/` |
+| `deploy/` | Production deployment files | Compose override, target files, `merge_prometheus.py` |
 | `scripts/` | Tooling | `validate_all.sh`, `secret_scan.py` |
 | `inventory/`, `exporters/` | Sanitised example data | inventory JSON, exporter registry, checksum format |
 | `docs/` | Guides and stage history | see [links](#documentation) |

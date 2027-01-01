@@ -25,6 +25,14 @@ All data synthetic. No live Proxmox, Prometheus or Grafana was contacted.
 The old stale-metric expression was temporarily restored in a scratch copy: the new rule tests
 failed, confirming they detect that defect.
 
+## Follow-up run 2027-01-01
+
+After the deployment-guide fixes: `validate_all.sh` PASS (232 unit tests, 7 staging tests, promtool
+config, rules and rule tests, 6 dashboards), Ruff 0.17.8, Bandit (`-ll`), `pip-audit -r
+requirements.txt` and `git diff --check` PASS. A merge of the live `prometheus.yml`, written to a
+temporary copy, passed `promtool check config`. The isolated end-to-end test, Gitleaks and
+ShellCheck were not rerun. The deployment commands have still not been run end to end.
+
 ## Reproducing the isolated end-to-end test
 Needs local images `prom/prometheus:v3.13.7`, `grafana/grafana:13.4.0`, `python:3.12-slim`,
 `openssl`, and pve-exporter 3.4.3 in a Python 3.12 virtual environment:
