@@ -1,6 +1,6 @@
 # Project status and completion method
 
-Date: 2026-12-31. Branch `feature/complete-defect-remediation` from `b679d78`, pushed, not merged. Stage 8 is prepared and awaits approval ([plan](stage-8-plan.md)).
+Date: 2026-12-31. Figures calculated on 2026-12-31; that work was merged to `master` on 2027-01-01 (PRs #10 and #11). Stage 8 is prepared and awaits approval ([plan](stage-8-plan.md)).
 Nothing is deployed. Items count only when verifiable here; partial items count as not done.
 
 ## Development: 22 / 23 (95.7%)

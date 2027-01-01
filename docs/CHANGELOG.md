@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01 (file guide and further learning)
+- README: six sections, with a file-by-file guide checked by a test, and further reading.
+- Fixed: the README no longer removed the temporary SSH key from the nodes.
+- Diagram redrawn with isometric nodes.
+
 ## 2027-01-01 (short README, architecture image)
 - README reduced to four sections; the detail moved to `runbook.md`.
 - Added: `architecture.svg` (animated) and `deploy/add_pve_module.py` with a test.
