@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import ipaddress
+
 from .exporter_models import (
     ExporterInstallPlan,
     ExporterInstallProfile,
     ExporterTargetSpec,
 )
 from .validators import validate_address, validate_port
+
+
+def _is_wildcard(address: str) -> bool:
+    try:
+        return ipaddress.ip_address(address).is_unspecified
+    except ValueError:  # a hostname
+        return False
 
 
 def _parse_version_tuple(version: str) -> tuple[int, ...] | None:
@@ -56,7 +65,7 @@ def plan_exporter_installation(
         )
 
     # Validation only: warn on wildcard listen addresses without binding a socket.
-    if listen_address in ("0.0.0.0", "::"):  # nosec B104
+    if _is_wildcard(listen_address):
         warnings.append(
             f"Listen address {listen_address} binds all interfaces; restrict firewall strictly to monitoring server IP."
         )

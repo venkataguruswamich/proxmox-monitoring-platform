@@ -43,7 +43,8 @@ def main(argv: list[str] | None = None) -> int:
         project = yaml.safe_load(fh)
     present = {j["job_name"] for j in existing.get("scrape_configs") or []}
     for name in args.drop:
-        if name not in present:
+        # Already dropped by an earlier run: every project job is there, so a rerun is harmless.
+        if name not in present and not {j["job_name"] for j in project["scrape_configs"]} <= present:
             print(f"ERROR: no job named {name!r} to drop; nothing written", file=sys.stderr)
             return 2
     merged = merge(existing, project, tuple(args.drop))

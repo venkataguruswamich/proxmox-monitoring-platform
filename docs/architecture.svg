@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 880" width="1600" height="880" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Proxmox monitoring architecture</title>
+<desc id="d">Metrics flow from Proxmox hosts and guests through exporters to Prometheus and Grafana on the monitoring server.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#121a2f"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232f4b"/><stop offset="1" stop-color="#151d33"/></linearGradient>
+<filter id="shadow" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="4" dy="9" stdDeviation="7" flood-color="#000" flood-opacity=".55"/></filter>
+<marker id="aff9f43" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff9f43"/></marker><marker id="af7d154" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f7d154"/></marker><marker id="a4cc2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4cc2ff"/></marker><marker id="aa78bfa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker><marker id="aff6b57" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6b57"/></marker><marker id="af5a623" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f5a623"/></marker><marker id="a3ddc97" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3ddc97"/></marker><marker id="aff7ab6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7ab6"/></marker>
+</defs>
+<style>
+.flow{stroke-dasharray:9 7;animation:move 1s linear infinite}
+.planned{stroke-dasharray:3 7}
+@keyframes move{to{stroke-dashoffset:-16}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+</style>
+<rect width="1600" height="880" fill="url(#bg)"/>
+<text x="40" y="48" font-size="28" fill="#e6edf3" font-weight="800" text-anchor="start">Enterprise Proxmox Centralized Monitoring Platform</text>
+<text x="40" y="76" font-size="14" fill="#9fb0c3" font-weight="400" text-anchor="start">Arrows show the direction data moves</text>
+<rect x="40" y="100" width="330" height="410" rx="16" fill="#ff9f43" fill-opacity=".06" stroke="#ff9f43" stroke-opacity=".45"/>
+<text x="58" y="128" font-size="15" fill="#ff9f43" font-weight="700" text-anchor="start">Proxmox VE hosts</text>
+<g filter="url(#shadow)">
+<path d="M64 152l12 -12h270l-12 12z" fill="#ff9f43" opacity=".55"/>
+<path d="M334 152l12 -12v66l-12 12z" fill="#ff9f43" opacity=".3"/>
+<rect x="64" y="152" width="270" height="66" fill="url(#face)" stroke="#ff9f43" stroke-width="1.5"/>
+</g>
+<g transform="translate(78,169.0)" fill="none" stroke="#ff9f43" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="3" width="28" height="11" rx="3"/><rect x="2" y="18" width="28" height="11" rx="3"/><path d="M8 8.5h.1M8 23.5h.1M17 8.5h8M17 23.5h8"/>
+</g>
+<text x="122" y="179.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">192.168.10.4</text>
+<text x="122" y="199.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">API :8006 · production</text>
+<g filter="url(#shadow)">
+<path d="M64 238l12 -12h270l-12 12z" fill="#ff9f43" opacity=".55"/>
+<path d="M334 238l12 -12v66l-12 12z" fill="#ff9f43" opacity=".3"/>
+<rect x="64" y="238" width="270" height="66" fill="url(#face)" stroke="#ff9f43" stroke-width="1.5"/>
+</g>
+<g transform="translate(78,255.0)" fill="none" stroke="#ff9f43" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="3" width="28" height="11" rx="3"/><rect x="2" y="18" width="28" height="11" rx="3"/><path d="M8 8.5h.1M8 23.5h.1M17 8.5h8M17 23.5h8"/>
+</g>
+<text x="122" y="265.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">192.168.10.5</text>
+<text x="122" y="285.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">API :8006 · production</text>
+<g filter="url(#shadow)">
+<path d="M64 324l12 -12h270l-12 12z" fill="#ff9f43" opacity=".55"/>
+<path d="M334 324l12 -12v66l-12 12z" fill="#ff9f43" opacity=".3"/>
+<rect x="64" y="324" width="270" height="66" fill="url(#face)" stroke="#ff9f43" stroke-width="1.5"/>
+</g>
+<g transform="translate(78,341.0)" fill="none" stroke="#ff9f43" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="3" width="28" height="11" rx="3"/><rect x="2" y="18" width="28" height="11" rx="3"/><path d="M8 8.5h.1M8 23.5h.1M17 8.5h8M17 23.5h8"/>
+</g>
+<text x="122" y="351.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">192.168.10.6</text>
+<text x="122" y="371.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">API :8006 · test node</text>
+<g filter="url(#shadow)">
+<path d="M64 418l12 -12h270l-12 12z" fill="#ff9f43" opacity=".55"/>
+<path d="M334 418l12 -12v66l-12 12z" fill="#ff9f43" opacity=".3"/>
+<rect x="64" y="418" width="270" height="66" fill="url(#face)" stroke="#ff9f43" stroke-width="1.5"/>
+</g>
+<g transform="translate(78,435.0)" fill="none" stroke="#ff9f43" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 3l12 6.500v13L16 29 4 22.500v-13zM4 9.500L16 16l12-6.500M16 16v13"/>
+</g>
+<text x="122" y="445.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">VMs and LXCs</text>
+<text x="122" y="465.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">reported by the PVE API</text>
+<rect x="40" y="540" width="330" height="260" rx="16" fill="#4cc2ff" fill-opacity=".06" stroke="#4cc2ff" stroke-opacity=".45"/>
+<text x="58" y="568" font-size="15" fill="#4cc2ff" font-weight="700" text-anchor="start">Guest endpoints</text>
+<g filter="url(#shadow)">
+<path d="M64 592l12 -12h270l-12 12z" fill="#f7d154" opacity=".55"/>
+<path d="M334 592l12 -12v72l-12 12z" fill="#f7d154" opacity=".3"/>
+<rect x="64" y="592" width="270" height="72" fill="url(#face)" stroke="#f7d154" stroke-width="1.5"/>
+</g>
+<g transform="translate(78,612.0)" fill="none" stroke="#f7d154" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="4" width="28" height="24" rx="3"/><path d="M8 11l6 5-6 5M17 22h8"/>
+</g>
+<text x="122" y="622.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Linux VMs</text>
+<text x="122" y="642.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">OS metrics</text>
+<g filter="url(#shadow)">
+<path d="M64 700l12 -12h270l-12 12z" fill="#4cc2ff" opacity=".55"/>
+<path d="M334 700l12 -12v72l-12 12z" fill="#4cc2ff" opacity=".3"/>
+<rect x="64" y="700" width="270" height="72" fill="url(#face)" stroke="#4cc2ff" stroke-width="1.5"/>
+</g>
+<g transform="translate(78,720.0)" fill="none" stroke="#4cc2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 7l11-2v10H3zM17 4.5l12-2V15H17zM3 18h11v10L3 26zM17 18h12v12.500l-12-2z"/>
+</g>
+<text x="122" y="730.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Windows VMs</text>
+<text x="122" y="750.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">OS metrics</text>
+<rect x="470" y="385" width="290" height="415" rx="16" fill="#a78bfa" fill-opacity=".06" stroke="#a78bfa" stroke-opacity=".45"/>
+<text x="488" y="413" font-size="15" fill="#a78bfa" font-weight="700" text-anchor="start">Exporters on hosts and guests</text>
+<g filter="url(#shadow)">
+<path d="M494 465l12 -12h240l-12 12z" fill="#a78bfa" opacity=".55"/>
+<path d="M734 465l12 -12v90l-12 12z" fill="#a78bfa" opacity=".3"/>
+<rect x="494" y="465" width="240" height="90" fill="url(#face)" stroke="#a78bfa" stroke-width="1.5"/>
+</g>
+<g transform="translate(508,494.0)" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="16" cy="16" r="4"/><path d="M8 8a11 11 0 000 16M24 8a11 11 0 010 16"/>
+</g>
+<text x="552" y="495.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Node Exporter</text>
+<text x="552" y="515.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">:9100</text>
+<text x="552" y="533.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">hosts and Linux VMs</text>
+<g filter="url(#shadow)">
+<path d="M494 695l12 -12h240l-12 12z" fill="#a78bfa" opacity=".55"/>
+<path d="M734 695l12 -12v82l-12 12z" fill="#a78bfa" opacity=".3"/>
+<rect x="494" y="695" width="240" height="82" fill="url(#face)" stroke="#a78bfa" stroke-width="1.5"/>
+</g>
+<g transform="translate(508,720.0)" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="16" cy="16" r="4"/><path d="M8 8a11 11 0 000 16M24 8a11 11 0 010 16"/>
+</g>
+<text x="552" y="730.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Windows Exporter</text>
+<text x="552" y="750.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">:9182</text>
+<rect x="820" y="100" width="740" height="700" rx="16" fill="#3ddc97" fill-opacity=".06" stroke="#3ddc97" stroke-opacity=".45"/>
+<text x="838" y="128" font-size="15" fill="#3ddc97" font-weight="700" text-anchor="start">Monitoring server · EXFSERGRAFANL1 · 192.168.10.23 · Ubuntu 24.04.5</text>
+<g filter="url(#shadow)">
+<path d="M850 170l12 -12h250l-12 12z" fill="#a78bfa" opacity=".55"/>
+<path d="M1100 170l12 -12v90l-12 12z" fill="#a78bfa" opacity=".3"/>
+<rect x="850" y="170" width="250" height="90" fill="url(#face)" stroke="#a78bfa" stroke-width="1.5"/>
+</g>
+<g transform="translate(864,199.0)" fill="none" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="16" cy="16" r="4"/><path d="M8 8a11 11 0 000 16M24 8a11 11 0 010 16"/>
+</g>
+<text x="908" y="200.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">PVE Exporter</text>
+<text x="908" y="220.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">:9221 · internal only</text>
+<text x="908" y="238.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">read-only API token</text>
+<g filter="url(#shadow)">
+<path d="M990 420l12 -12h250l-12 12z" fill="#ff6b57" opacity=".55"/>
+<path d="M1240 420l12 -12v110l-12 12z" fill="#ff6b57" opacity=".3"/>
+<rect x="990" y="420" width="250" height="110" fill="url(#face)" stroke="#ff6b57" stroke-width="1.5"/>
+</g>
+<g transform="translate(1004,459.0)" fill="none" stroke="#ff6b57" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 3c2 6 8 8 7 15a7 7 0 01-14 0c0-3 2-5 3-7 0 3 1 4 2 4 2-3-1-7 2-12zM9 28h14"/>
+</g>
+<text x="1048" y="451.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Prometheus 3.13.7</text>
+<text x="1048" y="471.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">:9090</text>
+<text x="1048" y="489.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">scrape and store</text>
+<text x="1048" y="507.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">19 alert rules</text>
+<g filter="url(#shadow)">
+<path d="M1310 420l12 -12h220l-12 12z" fill="#f5a623" opacity=".55"/>
+<path d="M1530 420l12 -12v110l-12 12z" fill="#f5a623" opacity=".3"/>
+<rect x="1310" y="420" width="220" height="110" fill="url(#face)" stroke="#f5a623" stroke-width="1.5"/>
+</g>
+<g transform="translate(1324,459.0)" fill="none" stroke="#f5a623" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 4v24h24M9 22l6-8 5 4 7-10"/>
+</g>
+<text x="1368" y="460.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Grafana 13.4.0</text>
+<text x="1368" y="480.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">:3000</text>
+<text x="1368" y="498.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">6 dashboards</text>
+<g filter="url(#shadow)">
+<path d="M1310 170l12 -12h220l-12 12z" fill="#4cc2ff" opacity=".55"/>
+<path d="M1530 170l12 -12v90l-12 12z" fill="#4cc2ff" opacity=".3"/>
+<rect x="1310" y="170" width="220" height="90" fill="url(#face)" stroke="#4cc2ff" stroke-width="1.5"/>
+</g>
+<g transform="translate(1324,199.0)" fill="none" stroke="#4cc2ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 3l12 6.500v13L16 29 4 22.500v-13zM4 9.500L16 16l12-6.500M16 16v13"/>
+</g>
+<text x="1368" y="209.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Administrator</text>
+<text x="1368" y="229.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">web browser</text>
+<g filter="url(#shadow)">
+<path d="M850 660l12 -12h250l-12 12z" fill="#3ddc97" opacity=".55"/>
+<path d="M1100 660l12 -12v90l-12 12z" fill="#3ddc97" opacity=".3"/>
+<rect x="850" y="660" width="250" height="90" fill="url(#face)" stroke="#3ddc97" stroke-width="1.5"/>
+</g>
+<g transform="translate(864,689.0)" fill="none" stroke="#3ddc97" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="4" width="28" height="24" rx="3"/><path d="M2 11h28M8 17l4 3-4 3M16 23h7"/>
+</g>
+<text x="908" y="690.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Python CLI</text>
+<text x="908" y="710.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">proxmox-mon</text>
+<text x="908" y="728.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">discovery, reports</text>
+<g filter="url(#shadow)">
+<path d="M1270 660l12 -12h260l-12 12z" fill="#ff7ab6" opacity=".55"/>
+<path d="M1530 660l12 -12v90l-12 12z" fill="#ff7ab6" opacity=".3"/>
+<rect x="1270" y="660" width="260" height="90" fill="url(#face)" stroke="#ff7ab6" stroke-width="1.5" stroke-dasharray="6 5"/>
+</g>
+<g transform="translate(1284,689.0)" fill="none" stroke="#ff7ab6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 23h18c-3-3-2-6-3-11a6 6 0 00-12 0c-1 5 0 8-3 11zM13 27a3 3 0 006 0"/>
+</g>
+<text x="1328" y="690.0" font-size="16" fill="#e6edf3" font-weight="700" text-anchor="start">Alerting</text>
+<text x="1328" y="710.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">Alertmanager</text>
+<text x="1328" y="728.0" font-size="13" fill="#9fb0c3" font-weight="400" text-anchor="start">planned, not deployed</text>
+<path d="M374 215H846" fill="none" stroke="#ff9f43" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M374 215H846" fill="none" stroke="#ff9f43" stroke-width="2.4" marker-end="url(#aff9f43)"/>
+<text x="600" y="204" font-size="12.5" fill="#ff9f43" font-weight="600" text-anchor="middle">API responses (HTTPS :8006)</text>
+<path d="M975 276V330H1060V404" fill="none" stroke="#a78bfa" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M975 276V330H1060V404" fill="none" stroke="#a78bfa" stroke-width="2.4" marker-end="url(#aa78bfa)"/>
+<text x="1072" y="350" font-size="12.5" fill="#a78bfa" font-weight="600" text-anchor="start">/pve metrics</text>
+<path d="M374 358H420V490H490" fill="none" stroke="#ff9f43" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M374 358H420V490H490" fill="none" stroke="#ff9f43" stroke-width="2.4" marker-end="url(#aff9f43)"/>
+<text x="430" y="425" font-size="12.5" fill="#ff9f43" font-weight="600" text-anchor="start">host metrics</text>
+<path d="M334 628H420V530H490" fill="none" stroke="#f7d154" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M334 628H420V530H490" fill="none" stroke="#f7d154" stroke-width="2.4" marker-end="url(#af7d154)"/>
+<text x="430" y="600" font-size="12.5" fill="#f7d154" font-weight="600" text-anchor="start">guest metrics</text>
+<path d="M334 736H490" fill="none" stroke="#4cc2ff" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M334 736H490" fill="none" stroke="#4cc2ff" stroke-width="2.4" marker-end="url(#a4cc2ff)"/>
+<text x="414" y="726" font-size="12.5" fill="#4cc2ff" font-weight="600" text-anchor="middle">guest metrics</text>
+<path d="M746 500H986" fill="none" stroke="#a78bfa" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M746 500H986" fill="none" stroke="#a78bfa" stroke-width="2.4" marker-end="url(#aa78bfa)"/>
+<text x="866" y="489" font-size="12.5" fill="#a78bfa" font-weight="600" text-anchor="middle">scraped by Prometheus</text>
+<path d="M746 736H790V620H920V530H974V515H986" fill="none" stroke="#a78bfa" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M746 736H790V620H920V530H974V515H986" fill="none" stroke="#a78bfa" stroke-width="2.4" marker-end="url(#aa78bfa)"/>
+<path d="M1254 475H1306" fill="none" stroke="#f5a623" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M1254 475H1306" fill="none" stroke="#f5a623" stroke-width="2.4" marker-end="url(#af5a623)"/>
+<text x="1276" y="463" font-size="12.5" fill="#f5a623" font-weight="600" text-anchor="middle">PromQL</text>
+<path d="M1420 404V276" fill="none" stroke="#4cc2ff" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M1420 404V276" fill="none" stroke="#4cc2ff" stroke-width="2.4" marker-end="url(#a4cc2ff)"/>
+<text x="1432" y="345" font-size="12.5" fill="#4cc2ff" font-weight="600" text-anchor="start">dashboards</text>
+<path d="M1180 546V705H1266" fill="none" stroke="#ff7ab6" stroke-opacity=".22" stroke-width="6"/>
+<path class="planned" d="M1180 546V705H1266" fill="none" stroke="#ff7ab6" stroke-width="2.4" marker-end="url(#aff7ab6)"/>
+<text x="1192" y="620" font-size="12.5" fill="#ff7ab6" font-weight="600" text-anchor="start">alerts</text>
+<path d="M1060 656V546" fill="none" stroke="#3ddc97" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M1060 656V546" fill="none" stroke="#3ddc97" stroke-width="2.4" marker-end="url(#a3ddc97)"/>
+<text x="1072" y="605" font-size="12.5" fill="#3ddc97" font-weight="600" text-anchor="start">target files</text>
+<path d="M975 766V850H20V215H36" fill="none" stroke="#3ddc97" stroke-opacity=".22" stroke-width="6"/>
+<path class="flow" d="M975 766V850H20V215H36" fill="none" stroke="#3ddc97" stroke-width="2.4" marker-end="url(#a3ddc97)"/>
+<text x="440" y="840" font-size="12.5" fill="#3ddc97" font-weight="600" text-anchor="middle">CLI discovery: GET-only calls to the Proxmox API</text>
+</svg>

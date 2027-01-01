@@ -30,6 +30,22 @@ class TestDeployTargets(unittest.TestCase):
             self.assertLessEqual({"host_id", "node_name", "environment"}, set(entry["labels"]))
 
 
+    def test_api_targets_only_use_the_configured_module(self):
+        # The existing pve.yml has one module ("default", the token of one standalone node).
+        entries = json.loads((REPO_ROOT / "deploy" / "pve_hosts.json").read_text(encoding="utf-8"))
+        self.assertEqual([e["labels"]["exporter_module"] for e in entries], ["default"])
+
+
+class TestNewServerCompose(unittest.TestCase):
+    def test_images_are_pinned_and_no_password_is_committed(self):
+        path = REPO_ROOT / "deploy" / "new-server" / "docker-compose.yml"
+        services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
+        for service in services.values():
+            self.assertRegex(service["image"], r":v?\d+\.\d+\.\d+$")
+        password = services["grafana"]["environment"]["GF_SECURITY_ADMIN_PASSWORD"]
+        self.assertTrue(password.startswith("${GRAFANA_ADMIN_PASSWORD:?"))
+
+
 class TestMergePrometheus(unittest.TestCase):
     def setUp(self):
         self.project = yaml.safe_load((REPO_ROOT / "config" / "prometheus.yml.example").read_text(encoding="utf-8"))
@@ -44,6 +60,16 @@ class TestMergePrometheus(unittest.TestCase):
         self.assertEqual(merged["scrape_configs"][0], EXISTING["scrape_configs"][0])
         self.assertEqual(merged["global"], EXISTING["global"])
         self.assertEqual(merged["rule_files"], self.project["rule_files"])
+
+    def test_rerun_with_the_same_drop_is_harmless(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, first, second = (Path(tmp) / n for n in ("in.yml", "first.yml", "second.yml"))
+            src.write_text(yaml.safe_dump(EXISTING), encoding="utf-8")
+            project = str(REPO_ROOT / "config" / "prometheus.yml.example")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(merge_prometheus.main([str(src), project, str(first), "--drop", "proxmox"]), 0)
+                self.assertEqual(merge_prometheus.main([str(first), project, str(second), "--drop", "proxmox"]), 0)
+            self.assertEqual(first.read_text(encoding="utf-8"), second.read_text(encoding="utf-8"))
 
     def test_refuses_to_overwrite_or_drop_unknown_job(self):
         with tempfile.TemporaryDirectory() as tmp:

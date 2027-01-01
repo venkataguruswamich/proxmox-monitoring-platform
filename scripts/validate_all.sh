@@ -12,10 +12,10 @@ python3 -m compileall -q src tests staging scripts
 echo "PASS"
 
 echo "=== 2. Unit & integration tests ==="
-PYTHONPATH=src python3 -m unittest discover -s tests -q
+PYTHONPATH=src python3 -m unittest discover -s tests -q -b
 
 echo "=== 3. Staging unit tests ==="
-PYTHONPATH=src python3 -m unittest discover -s staging/tests -q
+PYTHONPATH=src python3 -m unittest discover -s staging/tests -q -b
 
 echo "=== 4. Staging safety check ==="
 python3 staging/scripts/check_staging_safety.py

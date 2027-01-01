@@ -1,5 +1,18 @@
 # Changelog
 
+## 2027-01-01 (short README, architecture image)
+- README reduced to four sections; the detail moved to `runbook.md`.
+- Added: `architecture.svg` (animated) and `deploy/add_pve_module.py` with a test.
+- Fixed: a stale `nosec` comment raised a Bandit warning; test runs printed expected log noise.
+
+## 2027-01-01 (final audit and README rewrite)
+- Fixed: rerunning `merge_prometheus.py --drop proxmox` failed instead of being a no-op.
+- Fixed: shipped target files listed unprepared nodes, all pointing at one node's token module.
+- Fixed: example datasource UID `prometheus-main` differed from the production UID `prometheus`.
+- Fixed: corrected the firewall notes, and say that the deployment files exist only on the feature
+  branch.
+- Added: `deploy/new-server/docker-compose.yml` (syntax-checked, never started).
+
 ## 2027-01-01 (production deployment guide checked against the live server)
 - Fixed: `deploy/proxmox-nodes.json` lacked `node_name` and `environment`, so Node Overview would be empty.
 - Fixed: the guide ignored existing scrape jobs, the UFW rule needed for a local node_exporter, and the

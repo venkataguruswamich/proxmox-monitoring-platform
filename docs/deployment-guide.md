@@ -1,7 +1,7 @@
 # Deployment guide
 
-> For the production server, which already runs a Docker Compose stack, follow section 2.4 of the
-> [README](../README.md#2-step-by-step-deployment-guide). This guide is the generic reference.
+> For the production server, which already runs a Docker Compose stack, follow the
+> [runbook](runbook.md#54-deploy-the-monitoring-server-1921681023). This guide is the generic reference.
 
 > **Every command here is an example that requires an approved change window.** This project has
 > never run them against real infrastructure. The repository has **no supported installer**
@@ -12,7 +12,7 @@
 1. Verify Proxmox version and host identity (on the host): `pveversion`, `hostname -f`.
 2. Confirm which monitoring server is approved and who owns it.
 3. Confirm reachability from it: `nc -vz <PVE_HOST> 8006`.
-4. Review firewall rules: 8006, 9221, 9100, 9182 ([port table](../README.md#1-architecture--host-inventory)).
+4. Review firewall rules: 8006, 9221, 9100, 9182 ([port table](runbook.md#34-network-and-firewall)).
 5. Review DNS and TLS: the name or IP you connect to must appear in the certificate.
 6. Obtain the Proxmox CA certificate (`/etc/pve/pve-root-ca.pem`) through a trusted channel.
 7. Prepare a dedicated API user and token (Phase B).
