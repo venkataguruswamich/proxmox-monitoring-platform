@@ -12,7 +12,7 @@ Status: designed and tested locally. **Not deployed.** Addresses are placeholder
 | Grafana | Dashboards. |
 | `proxmox-mon` | GET-only discovery, target files, dashboard and rule generation, offline checks. |
 
-The diagram and port table are in the [README](../README.md#architecture).
+The diagram and port table are in the [README](../README.md#2-architecture).
 
 ## Scrape jobs
 | Job | Target source | Notes |
