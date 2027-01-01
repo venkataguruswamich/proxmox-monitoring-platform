@@ -279,6 +279,8 @@ proxmox-monitoring-platform/
 
 </details>
 
+<details>
+
 **Files marked "Generated"** are produced by code: change the generator, and tests fail if the
 output differs.
 
@@ -444,7 +446,15 @@ output differs.
 | `docs/runbook.md` | New server, guest exporters, rollback, CLI reference | Operations change |
 | `docs/*.md` | Design, security, rollback guides and stage history | The subject changes |
 
+</details>
+
 ## 4. Production Deployment Runbook
+## 4. Production Deployment Runbook
+=======
+</details>
+
+
+## 4. How to Deploy (Step-by-Step)
 
 Run all commands from `EXFSERGRAFANL1` (`192.168.10.23`) in a single shell unless explicitly marked for a Proxmox VE host or guest VM.
 
