@@ -444,193 +444,177 @@ output differs.
 | `docs/runbook.md` | New server, guest exporters, rollback, CLI reference | Operations change |
 | `docs/*.md` | Design, security, rollback guides and stage history | The subject changes |
 
-## 4. How to Deploy (Step-by-Step)
+## 4. Production Deployment Runbook
 
-Run from `192.168.10.23` unless stated, in one shell.
+Run all commands from `EXFSERGRAFANL1` (`192.168.10.23`) in a single shell unless explicitly marked for a Proxmox VE host or guest VM.
 
-### Step 1: Prerequisites, API token and firewall
+> **Architecture note:** On `192.168.10.23`, Prometheus 3.13.7, Grafana 13.4.0, and `pve-exporter` run via Docker Compose in `/opt/monitoring` (with container paths `/etc/prometheus/pve.yml`, `/etc/prometheus/rules`, `/etc/prometheus/targets`, and `/etc/grafana/provisioning/dashboards/pmp.yml`), while `docker` and `node_exporter` run as systemd services.
 
-You need: Ubuntu 24.04.5 (4 vCPU, 8 GB RAM recommended), Docker Engine with Compose v2, root SSH
-to the Proxmox nodes, and the existing stack in `/opt/monitoring`. For a **new** server, follow
-[the new-server steps](docs/runbook.md#step-0-new-server-only) first.
+---
+
+### Phase 1: Pre-Flight & Environment Readiness
+
+#### Host Inventory Table
+
+| Hostname / Role | IP Address | OS / Platform | Deployed Components | Listening Ports |
+| --- | --- | --- | --- | --- |
+| `EXFSERGRAFANL1` (Monitoring Server) | `192.168.10.23` | Ubuntu 24.04.5 LTS | Prometheus 3.13.7, Grafana 13.4.0, PVE Exporter, `node_exporter` 1.10.2, `proxmox-mon` CLI | `:9090` (Prom), `:3000` (Grafana), `:9221` (PVE Exp, internal), `:9100` (Node) |
+| Proxmox VE Prod Host 1 | `192.168.10.4` | Proxmox VE (standalone) | `pmp-node-exporter` 1.10.2, `pmp-monitor@pve` API token | `:8006` (PVE API), `:9100` (Node) |
+| Proxmox VE Prod Host 2 | `192.168.10.5` | Proxmox VE (standalone) | `pmp-node-exporter` 1.10.2, `pmp-monitor@pve` API token | `:8006` (PVE API), `:9100` (Node) |
+| Proxmox VE Canary / Test Host | `192.168.10.6` | Proxmox VE (standalone) | `pmp-node-exporter` 1.10.2, `pmp-monitor@pve` API token | `:8006` (PVE API), `:9100` (Node) |
+
+#### Pre-Flight Check Commands
+
+Install base tooling on `192.168.10.23` and verify disk, memory, clock synchronization, and port availability:
 
 ```bash
-sudo apt-get install -y git python3 python3-venv python3-yaml curl openssh-client
+sudo apt-get update && sudo apt-get install -y git python3 python3-venv python3-yaml curl jq openssh-client
 docker compose version
+
+df -h / /var /opt/monitoring   # verify free disk space (recommend >= 40 GB free)
+free -h                         # verify available RAM (recommend >= 8 GB total)
+timedatectl status              # verify "System clock synchronized: yes" (critical for TSDB/TLS)
+ss -tulpn | grep -E ':(3000|443|9090|9100|9182|9221)\b' || echo "No conflicting listeners"
 ```
 
-**Read-only API token**, on each Proxmox node as root. The script in Step 3 runs these for you, so
-type them only if you are not using it:
+#### Firewall (UFW) Hardening
+
+Only allow `192.168.10.23` to scrape exporters, and restrict Grafana ingress on `EXFSERGRAFANL1`. Never enable UFW without allowing SSH (`22/tcp`) first.
 
 ```bash
-pveum user add pmp-monitor@pve --comment "monitoring (read-only)"
+# On targets / exporters (run on the respective host where UFW is active):
+sudo ufw allow from 192.168.10.23 to any port 9100 proto tcp   # Node Exporter (Proxmox hosts & Linux guests)
+sudo ufw allow from 192.168.10.23 to any port 9182 proto tcp   # Windows Exporter (if proxied/UFW-gated)
+sudo ufw allow from 192.168.10.23 to any port 9221 proto tcp   # PVE Exporter (if run standalone/remotely)
+
+# On EXFSERGRAFANL1 (192.168.10.23) — restrict admin access to Grafana/HTTPS:
+sudo ufw allow from <ADMIN_CIDR> to any port 3000 proto tcp    # Grafana direct (if not behind TLS proxy)
+sudo ufw allow from <ADMIN_CIDR> to any port 443 proto tcp     # Grafana HTTPS reverse proxy (recommended)
+sudo ufw status numbered
+```
+
+> **Security note:** In the Compose stack ([`deploy/new-server/docker-compose.yml`](deploy/new-server/docker-compose.yml)), `pve-exporter:9221` is exposed only on the internal Docker bridge network (`monitoring`). Docker-published host ports (`3000`, `9090`) **bypass UFW**—restrict them at the network/firewall perimeter because Prometheus has no built-in authentication.
+
+---
+
+### Phase 2: Identity & Secret Provisioning (Zero Plaintext)
+
+Never commit real tokens, passwords, or `pve.yml` files to Git. See [`config/pve.yml.example`](config/pve.yml.example) for the multi-module schema (`pve-exporter` does **not** expand `${...}` variables).
+
+#### 1. Create Least-Privilege Read-Only API Token on Each Proxmox VE Host
+
+Run as `root` on each Proxmox VE host (`192.168.10.6`, then `.4`, then `.5`). *(Note: `scripts/stage8/pve_node.sh` in Phase 3 performs these exact commands automatically.)*
+
+```bash
+pveum user add pmp-monitor@pve --comment "Proxmox monitoring platform (read-only)"
 pveum acl modify / --users pmp-monitor@pve --roles PVEAuditor
-pveum user token add pmp-monitor@pve exporter --privsep 1      # the secret is shown ONCE
+pveum user token add pmp-monitor@pve exporter --privsep 1   # Token secret is displayed ONCE
 pveum acl modify / --tokens 'pmp-monitor@pve!exporter' --roles PVEAuditor
+
+# Confirm least-privilege read-only permissions (expect VM.Audit, Sys.Audit, Datastore.Audit)
+pveum user token permissions pmp-monitor@pve exporter
 ```
 
-**Ports**
+#### 2. Provision `pve.yml` with Strict Permissions
 
-| From | To | TCP port |
-| --- | --- | ---: |
-| `192.168.10.23` | Proxmox nodes | 8006 |
-| `192.168.10.23` | Proxmox nodes, Linux guests | 9100 |
-| `192.168.10.23` | Windows guests | 9182 |
-| Admin workstations | `192.168.10.23` | 3000, 9090 |
-
-On a Linux guest that uses UFW (rules apply only while `sudo ufw status` says `active`):
+In the repository's Docker Compose layout ([`deploy/new-server/docker-compose.yml`](deploy/new-server/docker-compose.yml)), `/opt/monitoring/proxmox-exporter/pve.yml` is bind-mounted read-only to `/etc/prometheus/pve.yml` inside `pve-exporter` (running as UID/GID `101:101`).
 
 ```bash
-sudo ufw allow from 192.168.10.23 to any port 9100 proto tcp
+# Docker Compose host path (mounted to /etc/prometheus/pve.yml inside pve-exporter)
+sudo install -d -m 750 /opt/monitoring/proxmox-exporter /opt/monitoring/proxmox-exporter/certs
+sudo install -m 600 -o 101 -g 101 /dev/null /opt/monitoring/proxmox-exporter/pve.yml
+
+# Populate each node module from the token JSON produced by scripts/stage8/pve_node.sh:
+# (For standalone bare-metal Prometheus, place at /etc/prometheus/pve.yml and use:
+#  sudo chown prometheus:prometheus /etc/prometheus/pve.yml && sudo chmod 600 /etc/prometheus/pve.yml)
+sudo python3 -I "$REPO/deploy/add_pve_module.py" "$W/token.json" "$W/ca.pem" pve-4
+sudo chown 101:101 /opt/monitoring/proxmox-exporter/pve.yml
+sudo chmod 600 /opt/monitoring/proxmox-exporter/pve.yml
+stat -c '%U:%G %a %n' /opt/monitoring/proxmox-exporter/pve.yml
 ```
 
-Never enable a firewall without first allowing SSH. Docker-published ports (3000, 9090) bypass
-UFW, and Prometheus has no login, so restrict them on the network.
+#### 3. Verify API & Exporter Access (`200 OK`)
 
-### Step 2: Clone and configure secrets
+Confirm the read-only token authenticates against the Proxmox API with strict TLS verification before deploying monitoring configs:
 
 ```bash
-git clone https://github.com/venkataguruswamich/proxmox-monitoring-platform.git
-cd proxmox-monitoring-platform
+# Verify Proxmox VE API authentication with the CA cert and read-only token (expect 200)
+PVE_TOKEN_VALUE="<SECRET_FROM_PVEUM>"
+curl -sS -o /dev/null -w "PVE API HTTP %{http_code}\n" \
+  --cacert "$W/ca.pem" \
+  -H "Authorization: PVEAPIToken=pmp-monitor@pve!exporter=${PVE_TOKEN_VALUE}" \
+  https://192.168.10.6:8006/api2/json/version
+
+# Verify PVE Exporter endpoint once running (expect 200)
+sudo docker compose -f /opt/monitoring/docker-compose.yml exec -T pve-exporter \
+  python3 -c 'import urllib.request; print("PVE Exporter HTTP", urllib.request.urlopen("http://127.0.0.1:9221/pve?target=192.168.10.6&module=default&cluster=1&node=1").status)'
+```
+
+---
+
+### Phase 3: Exporter Rollout (Staged: Test → Prod)
+
+Roll out to the **canary host (`192.168.10.6`)** first. Proceed to production hosts (`192.168.10.4`, `192.168.10.5`) only after every check in [`docs/stage-8-plan.md`](docs/stage-8-plan.md) passes.
+
+#### 3.1 Canary Host (`192.168.10.6`) — `pmp-node-exporter` & Live Verification
+
+[`scripts/stage8/pve_node.sh`](scripts/stage8/pve_node.sh) creates the `pmp-monitor@pve` token, verifies the SHA-256 checksum of `node_exporter` `1.10.2`, installs the hardened systemd unit `pmp-node-exporter.service` (with `IPAddressAllow=192.168.10.23`), and enables it.
+
+```bash
 REPO=$(pwd)
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
-
-[ -e .env ] || install -m 600 .env.example .env
-[ -e config/hosts.yaml ] || install -m 600 config/hosts.example.yaml config/hosts.yaml
-${EDITOR:-nano} .env config/hosts.yaml               # real addresses and token values
-set -a; . ./.env; set +a
-proxmox-mon --config config/hosts.yaml health-check  # "status": "config_ok"
-
-docker pull prom/prometheus:v3.13.7
-bash scripts/validate_all.sh                         # ends with ALL OFFLINE VALIDATION CHECKS COMPLETED
-```
-
-### Step 3: Deploy exporters to the Proxmox hosts
-
-Start with `192.168.10.6` (test). Continue to `192.168.10.4` and `192.168.10.5` only after it
-meets the [exit criteria](docs/stage-8-plan.md), changing `NODE_IP` each time.
-
-```bash
-cd "$REPO"
 NODE_IP=192.168.10.6
-NODE=root@$NODE_IP; OPT="-i $HOME/.ssh/pmp_stage8 -o IdentitiesOnly=yes"
+NODE=root@$NODE_IP
+OPT="-i $HOME/.ssh/pmp_stage8 -o IdentitiesOnly=yes"
 [ -e ~/.ssh/pmp_stage8 ] || ssh-keygen -t ed25519 -f ~/.ssh/pmp_stage8 -N '' -C pmp-stage8
-ssh-copy-id -i ~/.ssh/pmp_stage8.pub $NODE
+ssh-copy-id -i ~/.ssh/pmp_stage8.pub "$NODE"
 
-W=$HOME/pmp-work/$NODE_IP; mkdir -p "$W"; chmod 700 "$HOME/pmp-work" "$W"; V=1.10.2
+W=$HOME/pmp-work/$NODE_IP
+mkdir -p "$W" && chmod 700 "$HOME/pmp-work" "$W"
+V=1.10.2
 curl -fL -o "$W/node_exporter.tar.gz" \
-  https://github.com/prometheus/node_exporter/releases/download/v$V/node_exporter-$V.linux-amd64.tar.gz
-R=$(ssh $OPT $NODE 'mktemp -d /root/pmp.XXXXXX')
-scp $OPT scripts/stage8/pve_node.sh "$W/node_exporter.tar.gz" $NODE:$R/
-ssh $OPT $NODE "NODE_IP=$NODE_IP bash $R/pve_node.sh plan"      # changes nothing
-ssh $OPT $NODE "NODE_IP=$NODE_IP bash $R/pve_node.sh apply $R/node_exporter.tar.gz"
-ssh $OPT $NODE "NODE_IP=$NODE_IP bash $R/pve_node.sh verify"
+  "https://github.com/prometheus/node_exporter/releases/download/v${V}/node_exporter-${V}.linux-amd64.tar.gz"
 
-scp $OPT $NODE:/var/lib/pmp-stage8/token.json "$W/token.json" && chmod 600 "$W/token.json"
-scp $OPT $NODE:/etc/pve/pve-root-ca.pem "$W/ca.pem"
-TARGET=$NODE_IP bash scripts/stage8/verify_live.sh "$W/token.json" "$W/ca.pem"   # every line PASS
-ssh $OPT $NODE "rm -rf $R"
+R=$(ssh $OPT "$NODE" 'mktemp -d /root/pmp.XXXXXX')
+scp $OPT "$REPO/scripts/stage8/pve_node.sh" "$W/node_exporter.tar.gz" "$NODE:$R/"
+
+ssh $OPT "$NODE" "NODE_IP=$NODE_IP bash $R/pve_node.sh plan"      # dry-run, changes nothing
+ssh $OPT "$NODE" "NODE_IP=$NODE_IP bash $R/pve_node.sh apply $R/node_exporter.tar.gz"
+ssh $OPT "$NODE" "NODE_IP=$NODE_IP bash $R/pve_node.sh verify"
+
+# Retrieve token & CA cert for Phase 4 (keep $W protected at 0700)
+scp $OPT "$NODE:/var/lib/pmp-stage8/token.json" "$W/token.json" && chmod 600 "$W/token.json"
+scp $OPT "$NODE:/etc/pve/pve-root-ca.pem" "$W/ca.pem"
+
+# Verify Node Exporter metrics from EXFSERGRAFANL1
+curl -s http://192.168.10.6:9100/metrics | head -n 20
+
+# Live containerised PVE Exporter + Node Exporter smoke test (must print PASS on every check)
+TARGET=$NODE_IP bash "$REPO/scripts/stage8/verify_live.sh" "$W/token.json" "$W/ca.pem"
+ssh $OPT "$NODE" "rm -rf $R"
 ```
 
-When all three nodes are finished, remove the temporary SSH key:
+#### 3.2 Production Hosts (`192.168.10.4`, `192.168.10.5`)
+
+After `192.168.10.6` passes verification, repeat section **3.1** twice—first with `NODE_IP=192.168.10.4`, then with `NODE_IP=192.168.10.5`. After Phase 4 ingests their tokens into `/opt/monitoring/proxmox-exporter/pve.yml`, remove the temporary SSH key from all nodes:
 
 ```bash
 for n in 4 5 6; do
-  ssh $OPT root@192.168.10.$n "sed -i --follow-symlinks '/ pmp-stage8\$/d' /root/.ssh/authorized_keys"
+  ssh $OPT "root@192.168.10.$n" "sed -i --follow-symlinks '/ pmp-stage8\$/d' /root/.ssh/authorized_keys"
 done
-rm ~/.ssh/pmp_stage8 ~/.ssh/pmp_stage8.pub
+rm -f ~/.ssh/pmp_stage8 ~/.ssh/pmp_stage8.pub
 ```
 
-For Linux and Windows guests, see [guest exporters](docs/runbook.md#linux-guests).
+#### 3.3 Guest VMs & LXC Containers
 
-### Step 4: Deploy Prometheus, Grafana and services to `192.168.10.23`
-
-Prometheus and Grafana run in Docker Compose; Docker and Node Exporter run as systemd services.
-If Prometheus is already stopped, **find out why before starting it**.
-
-**4.1 Back up** (the archive holds the API token)
-
-```bash
-cd /opt/monitoring
-sudo docker compose ps -a
-ls compose.override.yml 2>/dev/null          # if it exists, merge by hand; do not replace it
-B=/var/backups/pmp-$(date +%Y%m%dT%H%M%SZ); sudo install -d -m 700 $B
-sudo tar czf $B/config.tgz -C /opt monitoring
-sudo docker compose stop grafana
-for v in prometheus_data grafana_data; do
-  sudo docker run --rm --network none --user root -v monitoring_$v:/data:ro -v $B:/backup \
-    --entrypoint tar prom/prometheus:v3.13.7 czf /backup/$v.tgz -C /data .
-done
-sudo docker compose start grafana
-echo "$B"                                    # write this down
-```
-
-**4.2 Copy rules, targets and dashboards**
-
-```bash
-P=/opt/monitoring/pmp
-sudo install -d -m 755 $P $P/rules $P/targets $P/dashboards
-sudo install -m 644 $REPO/prometheus/rules/*.yml $P/rules/
-sudo install -m 644 $REPO/grafana/dashboards/*.json $P/dashboards/
-sudo install -m 644 $REPO/deploy/grafana-dashboards.yml $P/
-for f in $REPO/deploy/*.json; do [ -e $P/targets/${f##*/} ] || sudo install -m 644 $f $P/targets/; done
-sudo cp -n $REPO/deploy/compose.override.yml /opt/monitoring/
-```
-
-The shipped targets contain only `.6`. Set its `node_name` in `$P/targets/proxmox-nodes.json` to
-the real hostname.
-
-**4.3 Add `.4` and `.5`** (only those finished in Step 3; `.6` already uses module `default`)
-
-```bash
-for n in 4 5; do
-  W=$HOME/pmp-work/192.168.10.$n
-  [ -f $W/token.json ] && sudo python3 -I $REPO/deploy/add_pve_module.py $W/token.json $W/ca.pem pve-$n
-done
-sudo nano $P/targets/pve_hosts.json          # one entry per node
-sudo nano $P/targets/proxmox-nodes.json      # one entry per node
-sudo docker compose up -d --force-recreate pve-exporter
-```
-
-Entry formats, for `.4`:
-
-```text
-pve_hosts.json:     {"targets": ["192.168.10.4"], "labels": {"host_id": "pve-4", "exporter_module": "pve-4"}}
-proxmox-nodes.json: {"targets": ["192.168.10.4:9100"], "labels": {"host_id": "pve-4", "node_name": "pve-4", "environment": "production"}}
-```
-
-**4.4 Merge the configuration and start**
-
-```bash
-M=$(mktemp -u)
-python3 $REPO/deploy/merge_prometheus.py prometheus/prometheus.yml \
-  $REPO/config/prometheus.yml.example "$M" --drop proxmox
-diff prometheus/prometheus.yml "$M"          # review
-cp "$M" prometheus/prometheus.yml && rm "$M"
-sudo docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
-```
-
-Continue only if `promtool` prints `SUCCESS`:
-
-```bash
-sudo systemctl enable --now docker
-sudo docker compose up -d
-rm -rf $HOME/pmp-work                        # tokens are now in pve.yml
-```
-
-**4.5 Node Exporter as a systemd service on the monitoring server**
-
-```bash
-ss -H -ltn 'sport = :9100'          # must print nothing
-```
+- **LXC containers:** Monitored directly through the Proxmox VE API via PVE Exporter (`cluster: ["1"]`, `node: ["1"]`). No in-container exporter is required.
+- **Linux guests (`:9100`):** Run on each Linux VM (see [`docs/runbook.md`](docs/runbook.md#linux-guests) for full details):
 
 ```bash
 V=1.10.2; cd "$(mktemp -d)"
-curl -fLO https://github.com/prometheus/node_exporter/releases/download/v$V/node_exporter-$V.linux-amd64.tar.gz
-echo "c46e5b6f53948477ff3a19d97c58307394a29fe64a01905646f026ddc32cb65b  node_exporter-$V.linux-amd64.tar.gz" | sha256sum -c
-tar xzf node_exporter-$V.linux-amd64.tar.gz
-sudo install -m 755 node_exporter-$V.linux-amd64/node_exporter /usr/local/bin/node_exporter
+curl -fLO "https://github.com/prometheus/node_exporter/releases/download/v${V}/node_exporter-${V}.linux-amd64.tar.gz"
+echo "c46e5b6f53948477ff3a19d97c58307394a29fe64a01905646f026ddc32cb65b  node_exporter-${V}.linux-amd64.tar.gz" | sha256sum -c
+tar xzf "node_exporter-${V}.linux-amd64.tar.gz"
+sudo install -m 755 "node_exporter-${V}.linux-amd64/node_exporter" /usr/local/bin/node_exporter
 id node_exporter >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin node_exporter
 GUEST_IP=$(ip -4 route get 192.168.10.23 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
 printf '%s\n' '[Unit]' 'Description=Prometheus node_exporter' \
@@ -640,48 +624,254 @@ printf '%s\n' '[Unit]' 'Description=Prometheus node_exporter' \
   'Restart=on-failure' 'NoNewPrivileges=true' 'ProtectSystem=strict' 'ProtectHome=read-only' '' \
   '[Install]' 'WantedBy=multi-user.target' | sudo tee /etc/systemd/system/node_exporter.service
 sudo systemctl daemon-reload && sudo systemctl enable --now node_exporter
+sudo ufw allow from 192.168.10.23 to any port 9100 proto tcp
 ```
 
-Register it, and allow Prometheus in case UFW is enabled:
+- **Windows guests (`:9182`):** Run in an elevated PowerShell session on each Windows VM (note `REMOTE_ADDR=192.168.10.23` scopes the Windows Firewall rule):
+
+```powershell
+$msi = "windows_exporter-0.29.2-amd64.msi"
+Invoke-WebRequest -OutFile $msi "https://github.com/prometheus-community/windows_exporter/releases/download/v0.29.2/$msi"
+if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne "da0a779fc23619eb3663827edcbebd76f3685579c2f7e12df5736169fd2474fa") { throw "checksum mismatch" }
+msiexec /i $msi /qn ENABLED_COLLECTORS="cpu,memory,logical_disk,net,os,cs,system" LISTEN_PORT=9182 REMOTE_ADDR=192.168.10.23
+Get-Service windows_exporter
+```
+
+---
+
+### Phase 4: Production Monitoring Server Deployment (`192.168.10.23`)
+
+#### 1. Pre-Deployment Backup
+
+Create a timestamped, root-only backup of `/opt/monitoring` (configs, `pve.yml`, dashboards) and data volumes before applying any change. For bare-metal installs, also archive `/etc/prometheus` and `/etc/grafana`.
 
 ```bash
+cd /opt/monitoring
+sudo docker compose ps -a
+ls compose.override.yml 2>/dev/null   # If present, merge manually—never overwrite
+
+B=/var/backups/pmp-$(date +%Y%m%dT%H%M%SZ)
+sudo install -d -m 700 "$B"
+sudo tar czf "$B/config.tgz" -C /opt monitoring
+
+# Include bare-metal config directories if they exist on the host
+for d in /etc/prometheus /etc/grafana; do
+  [ -d "$d" ] && sudo tar czf "$B/$(basename "$d").tgz" -C / "${d#/}"
+done
+
+# Snapshot Prometheus & Grafana Docker volumes
+sudo docker compose stop grafana
+for v in prometheus_data grafana_data; do
+  sudo docker run --rm --network none --user root -v "monitoring_${v}:/data:ro" -v "$B:/backup" \
+    --entrypoint tar prom/prometheus:v3.13.7 czf "/backup/${v}.tgz" -C /data .
+done
+sudo docker compose start grafana
+echo "BACKUP_DIR=$B"   # Record this path for Phase 6 rollback
+```
+
+#### 2. Static Validation Gate
+
+Stage rules, targets, and dashboards into `/opt/monitoring/pmp`, merge [`config/prometheus.yml.example`](config/prometheus.yml.example) into the live config using [`deploy/merge_prometheus.py`](deploy/merge_prometheus.py), and run `promtool` validation. **Do not proceed unless both `check rules` and `check config` exit `0` with `SUCCESS`.**
+
+```bash
+P=/opt/monitoring/pmp
+sudo install -d -m 755 "$P" "$P/rules" "$P/targets" "$P/dashboards"
+sudo install -m 644 "$REPO"/prometheus/rules/*.yml "$P/rules/"
+sudo install -m 644 "$REPO"/grafana/dashboards/*.json "$P/dashboards/"
+sudo install -m 644 "$REPO"/deploy/grafana-dashboards.yml "$P/"
+for f in "$REPO"/deploy/*.json; do
+  [ -e "$P/targets/${f##*/}" ] || sudo install -m 644 "$f" "$P/targets/"
+done
+sudo cp -n "$REPO/deploy/compose.override.yml" /opt/monitoring/compose.override.yml
+
+# Merge project scrape jobs & rule_files into /opt/monitoring/prometheus/prometheus.yml
+cd /opt/monitoring
+M=$(mktemp -u)
+python3 "$REPO/deploy/merge_prometheus.py" prometheus/prometheus.yml \
+  "$REPO/config/prometheus.yml.example" "$M" --drop proxmox
+diff -u prometheus/prometheus.yml "$M" || true
+cp "$M" prometheus/prometheus.yml && rm "$M"
+
+# Full offline repository gate (syntax, unit tests, secret scan, JSON/YAML, dashboards, promtool)
+(cd "$REPO" && bash scripts/validate_all.sh)
+
+# Static validation gate against the live production config & alert rules
+sudo docker compose run --rm --no-deps --entrypoint promtool prometheus \
+  check rules /etc/prometheus/rules/linux-alerts.yml \
+              /etc/prometheus/rules/windows-alerts.yml \
+              /etc/prometheus/rules/proxmox-alerts.yml \
+              /etc/prometheus/rules/monitoring-alerts.yml
+sudo docker compose run --rm --no-deps --entrypoint promtool prometheus \
+  check config /etc/prometheus/prometheus.yml
+```
+
+#### 3. Prometheus 3.13.7 Deployment
+
+Add completed Proxmox nodes (`.4`, `.5`) to `pve.yml` via [`deploy/add_pve_module.py`](deploy/add_pve_module.py) and update `$P/targets/pve_hosts.json` and `$P/targets/proxmox-nodes.json`. [`deploy/new-server/docker-compose.yml`](deploy/new-server/docker-compose.yml) pins `prom/prometheus:v3.13.7` with TSDB retention flags:
+
+- `--storage.tsdb.path=/prometheus`
+- `--storage.tsdb.retention.time=15d`
+- `--storage.tsdb.retention.size=20GB`
+
+```bash
+for n in 4 5; do
+  W=$HOME/pmp-work/192.168.10.$n
+  [ -f "$W/token.json" ] && sudo python3 -I "$REPO/deploy/add_pve_module.py" "$W/token.json" "$W/ca.pem" "pve-$n"
+done
+
+# Ensure both target files list all prepared hosts:
+#   $P/targets/pve_hosts.json:     {"targets": ["192.168.10.4"], "labels": {"host_id": "pve-4", "exporter_module": "pve-4"}}
+#   $P/targets/proxmox-nodes.json: {"targets": ["192.168.10.4:9100"], "labels": {"host_id": "pve-4", "node_name": "pve-4", "environment": "production"}}
+sudo systemctl enable --now docker
+sudo docker compose up -d --force-recreate pve-exporter
+sudo docker compose up -d prometheus
+
+# Safe hot-reload (requires --web.enable-lifecycle) or reload systemd unit on bare-metal:
+curl -sS -X POST http://127.0.0.1:9090/-/reload || sudo docker compose restart prometheus
+# Bare-metal alternative: sudo systemctl enable --now prometheus && sudo systemctl reload prometheus
+
+rm -rf "$HOME/pmp-work"   # Tokens are now stored in pve.yml (0600)
+```
+
+Deploy `node_exporter` 1.10.2 on `EXFSERGRAFANL1` (`192.168.10.23`) itself and register it in `$P/targets/linux.json`:
+
+```bash
+ss -H -ltn 'sport = :9100'   # must print nothing
+# (Reuse the Linux guest installation block from Phase 3.3 with GUEST_IP=192.168.10.23)
 echo '[{"targets": ["192.168.10.23:9100"], "labels": {"host_id": "monitoring", "guest_id": "exfsergrafanl1", "vm_name": "EXFSERGRAFANL1", "environment": "production"}}]' \
-  | sudo tee /opt/monitoring/pmp/targets/linux.json     # merge by hand if it already lists guests
+  | sudo tee /opt/monitoring/pmp/targets/linux.json
 SUBNET=$(sudo docker network inspect monitoring_monitoring --format '{{(index .IPAM.Config 0).Subnet}}')
 sudo ufw allow from "$SUBNET" to 192.168.10.23 port 9100 proto tcp
 ```
 
-**Rollback**
+#### 4. Grafana 13.4.0 Provisioning
+
+[`deploy/grafana-dashboards.yml`](deploy/grafana-dashboards.yml) provisions all 6 dashboards from [`grafana/dashboards/`](grafana/dashboards/) into the **Proxmox** folder with `disableDeletion: true` and `allowUiUpdates: false`. [`grafana/provisioning/datasources/prometheus.example.yaml`](grafana/provisioning/datasources/prometheus.example.yaml) configures the Prometheus datasource (UID `prometheus`).
+
+```bash
+# For a new server, copy the datasource provisioning YAML and create /opt/monitoring/.env (chmod 600)
+[ -e /opt/monitoring/grafana/provisioning/datasources/prometheus.yml ] || \
+  cp "$REPO/grafana/provisioning/datasources/prometheus.example.yaml" \
+     /opt/monitoring/grafana/provisioning/datasources/prometheus.yml
+[ -e /opt/monitoring/.env ] || install -m 600 /dev/null /opt/monitoring/.env
+# Ensure /opt/monitoring/.env defines MONITOR_IP, GRAFANA_ADMIN_USER, GRAFANA_ADMIN_PASSWORD (rotate after first login)
+sudo chmod 600 /opt/monitoring/.env
+
+sudo docker compose up -d --force-recreate grafana
+# Bare-metal alternative: sudo systemctl restart grafana-server
+```
+
+#### 5. Custom Python CLI Setup (`proxmox-mon`)
+
+Install `proxmox-mon` in an isolated virtualenv, copy secret templates with mode `0600`, and execute a read-only dry-run verification:
+
+```bash
+cd "$REPO"
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt && pip install -e .
+
+[ -e .env ] || install -m 600 .env.example .env
+[ -e config/hosts.yaml ] || install -m 600 config/hosts.example.yaml config/hosts.yaml
+${EDITOR:-nano} .env config/hosts.yaml     # Real host addresses & token env vars
+set -a; . ./.env; set +a
+
+proxmox-mon --config config/hosts.yaml health-check          # Expect: "status": "config_ok"
+proxmox-mon --config config/hosts.yaml discover --no-guest-agent
+```
+
+#### 6. TLS / Reverse Proxy (Optional Production Hardening)
+
+Terminate TLS on `:443` in front of Grafana (`127.0.0.1:3000`) and avoid exposing Prometheus (`:9090`) directly to untrusted networks.
+
+**Caddy (`/etc/caddy/Caddyfile`):**
+
+```caddyfile
+grafana.example.internal {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+**Nginx (`/etc/nginx/sites-available/grafana.conf`):**
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name grafana.example.internal;
+    ssl_certificate     /etc/ssl/certs/grafana.crt;
+    ssl_certificate_key /etc/ssl/private/grafana.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+---
+
+### Phase 5: Post-Deployment Verification (Smoke Tests)
+
+Run all smoke tests from `192.168.10.23` after deployment. Every check must match its expected output.
+
+| Check | Command | Expected Output |
+| --- | --- | --- |
+| Service state (Docker Compose stack) | `systemctl is-active docker node_exporter` | `active` (2 lines) |
+| Service state (bare-metal systemd) | `systemctl is-active prometheus grafana-server` | `active` (2 lines) |
+| Container status | `sudo docker compose -f /opt/monitoring/docker-compose.yml ps` | `prometheus`, `grafana`, `pve-exporter`: `Up` |
+| Prometheus liveness | `curl -s http://192.168.10.23:9090/-/healthy` | `Prometheus Server is Healthy.` |
+| Scrape targets health | `curl -s http://192.168.10.23:9090/api/v1/targets \| jq '.data.activeTargets[] \| {job: .labels.job, instance: .labels.instance, health: .health}'` | Every target shows `"health": "up"` |
+| Zero downed targets | `curl -s 'http://192.168.10.23:9090/api/v1/query?query=count(up==0)'` | `"result":[]` |
+| Grafana health | `curl -s http://192.168.10.23:3000/api/health` | Contains `"database": "ok"` |
+
+**Access URLs:**
+- Prometheus: `http://192.168.10.23:9090` (`/targets`, `/alerts`)
+- Grafana: `http://192.168.10.23:3000` (dashboards in the **Proxmox** folder; credentials in `/opt/monitoring/.env`)
+
+---
+
+### Phase 6: Rollback & Disaster Recovery Runbook
+
+If **any** Phase 5 smoke test fails, stop services, restore the timestamped backup recorded in Phase 4.1, re-validate with `promtool`, and bring the stack back up cleanly.
 
 ```bash
 cd /opt/monitoring
-B=/var/backups/pmp-YYYYmmddTHHMMSSZ          # from 4.1
-sudo rm compose.override.yml                 # only if you created it in 4.2
-sudo tar xzf $B/config.tgz -C /opt
+B=/var/backups/pmp-YYYYmmddTHHMMSSZ   # Replace with exact BACKUP_DIR from Phase 4.1
+
+# 1. Stop services
+sudo docker compose down
+# Bare-metal alternative: sudo systemctl stop prometheus grafana-server
+
+# 2. Restore configuration backup (remove compose.override.yml only if created in Phase 4.2)
+sudo rm -f /opt/monitoring/compose.override.yml
+sudo tar xzf "$B/config.tgz" -C /opt
+# Bare-metal alternative:
+#   sudo tar xzf "$B/prometheus.tgz" -C /
+#   sudo tar xzf "$B/grafana.tgz" -C /
+
+# 3. Re-validate restored Prometheus configuration before starting
+sudo docker compose run --rm --no-deps --entrypoint promtool prometheus \
+  check config /etc/prometheus/prometheus.yml
+
+# 4. Restart services cleanly
 sudo docker compose up -d --force-recreate
-sudo docker compose stop prometheus          # only if it was stopped before
+# Bare-metal alternative: sudo systemctl start prometheus grafana-server
+
+# 5. Confirm recovery
+sudo docker compose ps
+curl -s http://192.168.10.23:9090/-/healthy
+curl -s http://192.168.10.23:3000/api/health
 ```
 
-To remove exporters from nodes, see [rollback](docs/runbook.md#55-rollback).
-
-### Step 5: Access and verify
-
-| Service | URL |
-| --- | --- |
-| Prometheus | `http://192.168.10.23:9090` (targets: `/targets`, alerts: `/alerts`) |
-| Grafana | `http://192.168.10.23:3000` (dashboards in the **Proxmox** folder) |
-
-Grafana's admin name and initial password are in `/opt/monitoring/.env`. Change the password after
-first login.
+To roll back a single Proxmox VE host (`pmp-node-exporter` and `pmp-monitor@pve` created by `pve_node.sh`):
 
 ```bash
-cd /opt/monitoring
-systemctl is-active docker node_exporter                  # active, active
-sudo docker compose ps                                    # prometheus, grafana, pve-exporter: Up
-curl -s http://192.168.10.23:9090/-/healthy               # Prometheus Server is Healthy.
-curl -s http://192.168.10.23:3000/api/health              # "database": "ok"
-curl -s 'http://192.168.10.23:9090/api/v1/query?query=count(up==0)'   # "result":[]
+scp $OPT "$REPO/scripts/stage8/pve_node.sh" "root@<NODE_IP>:/root/"
+ssh $OPT "root@<NODE_IP>" "NODE_IP=<NODE_IP> bash /root/pve_node.sh rollback && rm /root/pve_node.sh"
 ```
+
+Full recovery procedures (including volume data restore and Windows/Linux guest uninstall) are documented in [`docs/runbook.md`](docs/runbook.md#55-rollback).
 
 ## 5. Troubleshooting Process (Step-by-Step)
 
