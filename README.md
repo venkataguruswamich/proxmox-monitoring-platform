@@ -279,6 +279,8 @@ proxmox-monitoring-platform/
 
 </details>
 
+<details>
+
 **Files marked "Generated"** are produced by code: change the generator, and tests fail if the
 output differs.
 
@@ -443,6 +445,9 @@ output differs.
 | `docs/architecture.svg` | Diagram above | Topology changes |
 | `docs/runbook.md` | New server, guest exporters, rollback, CLI reference | Operations change |
 | `docs/*.md` | Design, security, rollback guides and stage history | The subject changes |
+
+</details>
+
 
 ## 4. How to Deploy (Step-by-Step)
 
