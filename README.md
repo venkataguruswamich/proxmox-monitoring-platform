@@ -449,12 +449,10 @@ output differs.
 </details>
 
 ## 4. Production Deployment Runbook
-## 4. Production Deployment Runbook
 =======
 </details>
 
 
-## 4. How to Deploy (Step-by-Step)
 
 Run all commands from `EXFSERGRAFANL1` (`192.168.10.23`) in a single shell unless explicitly marked for a Proxmox VE host or guest VM.
 
